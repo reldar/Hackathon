@@ -1,0 +1,972 @@
+import { describe, expect, it } from 'vitest';
+import { createInitialState, simulateRun, simulateStep } from '../../shared/sim';
+import { hasShareSpoilers } from '../../shared/shareFormat';
+import {
+  ACTIONS,
+  MAX_STEPS,
+  bestKey,
+  heatKey,
+  lbKey,
+  streakKey,
+  type Action,
+  type ApiErrorResponse,
+  type DailyStateResponse,
+  type HeatmapResponse,
+  type LeaderboardResponse,
+  type LevelDefinition,
+  type ShareCommentResponse,
+  type SubmitRunResponse,
+} from '../../shared/types';
+import { FORBIDDEN_RUN_KEYS, createApp } from '../app';
+import {
+  DEFAULT_LEVELS,
+  STARTER_PARK,
+  STARTER_PARK_2,
+  getArchiveParks,
+  selectDailyLevel,
+} from '../levels';
+import type {
+  RedditLike,
+  RedisLike,
+  ServerContextLike,
+  ZMemberEntry,
+  ZRangeByOptions,
+} from '../storage';
+
+// ---------------------------------------------------------------------------
+// Realistic In-Memory Devvit Redis + Multi-Account Reddit Test Harness
+// ---------------------------------------------------------------------------
+
+class InMemoryRedis implements RedisLike {
+  public readonly strings = new Map<string, string>();
+  public readonly hashes = new Map<string, Map<string, number>>();
+  public readonly zsets = new Map<string, Map<string, number>>();
+  public shouldFail = false;
+  public writeOpsCount = 0;
+
+  private guard(): void {
+    if (this.shouldFail) {
+      throw new Error('Simulated Redis outage');
+    }
+  }
+
+  private getSortedEntries(key: string): ZMemberEntry[] {
+    const zset = this.zsets.get(key);
+    if (!zset) return [];
+    return [...zset.entries()]
+      .map(([member, score]) => ({ member, score }))
+      .sort((a, b) =>
+        a.score !== b.score
+          ? a.score - b.score
+          : a.member.localeCompare(b.member),
+      );
+  }
+
+  async get(key: string): Promise<string | undefined> {
+    this.guard();
+    return this.strings.get(key);
+  }
+
+  async set(key: string, value: string): Promise<string> {
+    this.guard();
+    this.writeOpsCount += 1;
+    this.strings.set(key, value);
+    return 'OK';
+  }
+
+  async zAdd(key: string, ...members: ZMemberEntry[]): Promise<number> {
+    this.guard();
+    this.writeOpsCount += 1;
+    let zset = this.zsets.get(key);
+    if (!zset) {
+      zset = new Map<string, number>();
+      this.zsets.set(key, zset);
+    }
+    let added = 0;
+    for (const { member, score } of members) {
+      if (!zset.has(member)) {
+        added += 1;
+      }
+      zset.set(member, score);
+    }
+    return added;
+  }
+
+  async zRange(
+    key: string,
+    start: number | string,
+    stop: number | string,
+    options?: ZRangeByOptions,
+  ): Promise<ZMemberEntry[]> {
+    this.guard();
+    const sorted = this.getSortedEntries(key);
+    const ordered = options?.reverse ? [...sorted].reverse() : sorted;
+    const mode = options?.by ?? 'rank';
+
+    let sliced: ZMemberEntry[];
+    if (mode === 'score') {
+      const min =
+        start === '-inf' ? Number.NEGATIVE_INFINITY : Number(start);
+      const max =
+        stop === '+inf' ? Number.POSITIVE_INFINITY : Number(stop);
+      sliced = ordered.filter(
+        (entry) => entry.score >= min && entry.score <= max,
+      );
+      if (options?.limit) {
+        sliced = sliced.slice(
+          options.limit.offset,
+          options.limit.offset + options.limit.count,
+        );
+      }
+    } else if (mode === 'lex') {
+      sliced = ordered;
+      if (options?.limit) {
+        sliced = sliced.slice(
+          options.limit.offset,
+          options.limit.offset + options.limit.count,
+        );
+      }
+    } else {
+      const len = ordered.length;
+      if (len === 0) return [];
+      const rawStart = Number(start);
+      const rawStop = Number(stop);
+      const normStart = rawStart < 0 ? Math.max(0, len + rawStart) : rawStart;
+      const normStop =
+        rawStop < 0 ? len + rawStop : Math.min(len - 1, rawStop);
+      if (normStart > normStop || normStart >= len) return [];
+      sliced = ordered.slice(normStart, normStop + 1);
+    }
+
+    return sliced;
+  }
+
+  async zScore(key: string, member: string): Promise<number | undefined> {
+    this.guard();
+    return this.zsets.get(key)?.get(member);
+  }
+
+  async zRank(key: string, member: string): Promise<number | undefined> {
+    this.guard();
+    const sorted = this.getSortedEntries(key);
+    const idx = sorted.findIndex((item) => item.member === member);
+    return idx >= 0 ? idx : undefined;
+  }
+
+  async zCard(key: string): Promise<number> {
+    this.guard();
+    return this.zsets.get(key)?.size ?? 0;
+  }
+
+  async hIncrBy(key: string, field: string, value: number): Promise<number> {
+    this.guard();
+    this.writeOpsCount += 1;
+    let hash = this.hashes.get(key);
+    if (!hash) {
+      hash = new Map<string, number>();
+      this.hashes.set(key, hash);
+    }
+    const next = (hash.get(field) ?? 0) + value;
+    hash.set(field, next);
+    return next;
+  }
+
+  async hGetAll(key: string): Promise<Record<string, string>> {
+    this.guard();
+    const hash = this.hashes.get(key);
+    if (!hash) return {};
+    const out: Record<string, string> = {};
+    for (const [field, num] of hash.entries()) {
+      out[field] = String(num);
+    }
+    return out;
+  }
+}
+
+class MockReddit implements RedditLike {
+  public currentUsername: string | undefined = 'ranger_alice';
+  public readonly snoovatars = new Map<string, string>();
+  public readonly flairs: Array<{
+    subredditName: string;
+    username: string;
+    text?: string;
+  }> = [];
+  public readonly comments: Array<{
+    id: string;
+    commentId: string;
+    text: string;
+    runAs?: 'USER' | 'APP';
+  }> = [];
+  public readonly customPosts: Array<{
+    id: string;
+    subredditName?: string;
+    title: string;
+  }> = [];
+
+  public failSnoovatarUsers = new Set<string>();
+  public failFlair = false;
+  public failSubmitComment = false;
+  public failSubmitPost = false;
+
+  async getCurrentUsername(): Promise<string | undefined> {
+    return this.currentUsername;
+  }
+
+  async getSnoovatarUrl(username: string): Promise<string | undefined> {
+    if (this.failSnoovatarUsers.has(username)) {
+      throw new Error(`Snoovatar lookup failed for ${username}`);
+    }
+    return this.snoovatars.get(username);
+  }
+
+  async setUserFlair(options: {
+    subredditName: string;
+    username: string;
+    text?: string;
+  }): Promise<void> {
+    if (this.failFlair) {
+      throw new Error('Subreddit user flair is disabled');
+    }
+    this.flairs.push(options);
+  }
+
+  async submitComment(options: {
+    id: `t3_${string}`;
+    text: string;
+    runAs?: 'USER' | 'APP';
+  }): Promise<{ readonly id: string }> {
+    if (this.failSubmitComment) {
+      throw new Error('Commenting restricted in this subreddit');
+    }
+    const commentId = `t1_comment_${this.comments.length + 1}`;
+    this.comments.push({
+      id: options.id,
+      commentId,
+      text: options.text,
+      runAs: options.runAs,
+    });
+    return { id: commentId };
+  }
+
+  async submitCustomPost(options: {
+    subredditName?: string;
+    title: string;
+  }): Promise<{ readonly id: string }> {
+    if (this.failSubmitPost) {
+      throw new Error('Failed to create custom post');
+    }
+    const id = `t3_post_${this.customPosts.length + 1}`;
+    this.customPosts.push({ id, ...options });
+    return { id };
+  }
+}
+
+interface TestHarness {
+  readonly app: ReturnType<typeof createApp>;
+  readonly redis: InMemoryRedis;
+  readonly reddit: MockReddit;
+  readonly context: { postId?: string; subredditName?: string };
+  setNow(date: Date): void;
+  advanceMs(ms: number): void;
+}
+
+function createHarness(
+  initialUtcIso = '2026-11-30T12:00:00.000Z',
+  levels: readonly LevelDefinition[] = DEFAULT_LEVELS,
+): TestHarness {
+  const redis = new InMemoryRedis();
+  const reddit = new MockReddit();
+  const context: { postId?: string; subredditName?: string } = {
+    postId: 't3_dinopost01',
+    subredditName: 'dinodashtest',
+  };
+  let currentNow = new Date(initialUtcIso);
+
+  const app = createApp({
+    redis,
+    reddit,
+    context: context as ServerContextLike,
+    now: () => currentNow,
+    levels,
+  });
+
+  return {
+    app,
+    redis,
+    reddit,
+    context,
+    setNow(date: Date) {
+      currentNow = date;
+    },
+    advanceMs(ms: number) {
+      currentNow = new Date(currentNow.getTime() + ms);
+    },
+  };
+}
+
+async function postJson(
+  app: ReturnType<typeof createApp>,
+  path: string,
+  body: unknown,
+): Promise<Response> {
+  return app.request(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+// Winning & caught action sequences for STARTER_PARK (#001) and STARTER_PARK_2 (#002)
+const PARK_1_PAR_MOVES: readonly Action[] = [
+  'U',
+  'R',
+  'U',
+  'R',
+  'U',
+  'R',
+  'R',
+  'U',
+  'U',
+  'R',
+];
+
+const PARK_1_SLOWER_ESCAPE_MOVES: readonly Action[] = [
+  'U',
+  'R',
+  'U',
+  'HIDE',
+  'HIDE',
+  'R',
+  'U',
+  'R',
+  'R',
+  'U',
+  'U',
+  'R',
+];
+
+const PARK_1_CAUGHT_MOVES: readonly Action[] = ['R', 'U', 'R'];
+
+const PARK_2_PAR_MOVES: readonly Action[] = [
+  'U',
+  'U',
+  'U',
+  'R',
+  'R',
+  'U',
+  'R',
+  'R',
+  'R',
+];
+
+const PARK_2_CAUGHT_MOVES: readonly Action[] = ['R', 'R', 'U'];
+
+/**
+ * Pure BFS shortest-path solver over `simulateStep` to verify starter park solvability & par.
+ */
+function findShortestEscapeSteps(level: LevelDefinition): number | null {
+  const initial = createInitialState(level);
+  const visited = new Set<string>();
+  const queue: Array<{ state: typeof initial; moves: Action[] }> = [
+    { state: initial, moves: [] },
+  ];
+
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (current.moves.length >= MAX_STEPS) {
+      continue;
+    }
+
+    for (const action of ACTIONS) {
+      const nextStepNum = current.state.step + 1;
+      const { state: nextState, trace } = simulateStep(
+        level,
+        current.state,
+        action,
+        nextStepNum,
+      );
+
+      if (trace.caught !== null) {
+        continue;
+      }
+      if (trace.escaped) {
+        return nextStepNum;
+      }
+
+      const dinoSig = nextState.dinos
+        .map((d) => `${d.pos.x},${d.pos.y},${d.facing},${d.patrolIndex ?? 0}`)
+        .join('|');
+      const key = `${nextStepNum}:${nextState.playerPos.x},${nextState.playerPos.y}:${nextState.hasBackpack ? 1 : 0}:${dinoSig}`;
+      if (!visited.has(key)) {
+        visited.add(key);
+        queue.push({ state: nextState, moves: [...current.moves, action] });
+      }
+    }
+  }
+
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Test Suites
+// ---------------------------------------------------------------------------
+
+describe('Level registry & deterministic UTC daily selector (R17, R24)', () => {
+  it('ships solver-verified solvable starter parks whose par matches exact BFS minimum', () => {
+    expect(findShortestEscapeSteps(STARTER_PARK)).toBe(STARTER_PARK.par);
+    expect(simulateRun(STARTER_PARK, PARK_1_PAR_MOVES).escaped).toBe(true);
+    expect(simulateRun(STARTER_PARK, PARK_1_PAR_MOVES).stepsUsed).toBe(
+      STARTER_PARK.par,
+    );
+
+    expect(findShortestEscapeSteps(STARTER_PARK_2)).toBe(STARTER_PARK_2.par);
+    expect(simulateRun(STARTER_PARK_2, PARK_2_PAR_MOVES).escaped).toBe(true);
+    expect(simulateRun(STARTER_PARK_2, PARK_2_PAR_MOVES).stepsUsed).toBe(
+      STARTER_PARK_2.par,
+    );
+  });
+
+  it('selects identical park throughout a UTC day and rotates deterministically at UTC midnight', () => {
+    const monMorning = new Date('2026-11-30T00:00:00.000Z');
+    const monNight = new Date('2026-11-30T23:59:59.999Z');
+    const tueMorning = new Date('2026-12-01T00:00:00.000Z');
+    const preEpoch = new Date('2026-11-29T15:00:00.000Z');
+
+    const m1 = selectDailyLevel(DEFAULT_LEVELS, monMorning);
+    const m2 = selectDailyLevel(DEFAULT_LEVELS, monNight);
+    const t1 = selectDailyLevel(DEFAULT_LEVELS, tueMorning);
+    const pre = selectDailyLevel(DEFAULT_LEVELS, preEpoch);
+
+    expect(m1.parkNumber).toBe(1);
+    expect(m1.weekday).toBe(0);
+    expect(m1.isPractice).toBe(false);
+    expect(m2.parkNumber).toBe(m1.parkNumber);
+    expect(t1.parkNumber).toBe(2);
+    expect(t1.weekday).toBe(1);
+    expect(pre.parkNumber).toBe(2);
+    expect(pre.weekday).toBe(6);
+  });
+
+  it('builds non-today archive park summaries on every day including Monday', () => {
+    const archiveOnMon = getArchiveParks(
+      DEFAULT_LEVELS,
+      1,
+      new Date('2026-12-07T08:00:00.000Z'),
+    );
+    expect(archiveOnMon).toHaveLength(1);
+    expect(archiveOnMon[0]?.parkNumber).toBe(2);
+    expect(archiveOnMon[0]?.dayKey).toBe('2026-12-06');
+  });
+});
+
+describe('POST /api/run — Anti-tamper & input validation gate (N3, N5, PRD §9)', () => {
+  it('rejects tampered payloads containing client-claimed score or outcome fields with 400 TAMPERED_PAYLOAD', async () => {
+    const { app, redis } = createHarness();
+
+    const forged = await postJson(app, '/api/run', {
+      moves: PARK_1_PAR_MOVES,
+      score: 1,
+      escaped: true,
+    });
+
+    expect(forged.status).toBe(400);
+    const body = (await forged.json()) as ApiErrorResponse;
+    expect(body.status).toBe('error');
+    expect(body.code).toBe('TAMPERED_PAYLOAD');
+    expect(redis.writeOpsCount).toBe(0);
+
+    for (const forbiddenKey of FORBIDDEN_RUN_KEYS) {
+      const res = await postJson(app, '/api/run', {
+        moves: ['U'],
+        [forbiddenKey]: 1,
+      });
+      expect(res.status).toBe(400);
+      const err = (await res.json()) as ApiErrorResponse;
+      expect(err.code).toBe('TAMPERED_PAYLOAD');
+    }
+
+    const unknownFieldRes = await postJson(app, '/api/run', {
+      moves: ['U'],
+      forgedAdminBypass: true,
+    });
+    expect(unknownFieldRes.status).toBe(400);
+    expect(((await unknownFieldRes.json()) as ApiErrorResponse).code).toBe(
+      'TAMPERED_PAYLOAD',
+    );
+    expect(redis.writeOpsCount).toBe(0);
+  });
+
+  it('rejects malformed JSON and non-object bodies with 400 INVALID_JSON', async () => {
+    const { app } = createHarness();
+
+    const malformed = await app.request('/api/run', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"moves": [',
+    });
+    expect(malformed.status).toBe(400);
+    expect(((await malformed.json()) as ApiErrorResponse).code).toBe(
+      'INVALID_JSON',
+    );
+
+    const arrayBody = await postJson(app, '/api/run', ['U', 'R']);
+    expect(arrayBody.status).toBe(400);
+    expect(((await arrayBody.json()) as ApiErrorResponse).code).toBe(
+      'INVALID_JSON',
+    );
+  });
+
+  it('rejects empty, >14 step, and unknown-action move lists with 400 INVALID_MOVES', async () => {
+    const { app, redis } = createHarness();
+
+    const emptyRes = await postJson(app, '/api/run', { moves: [] });
+    expect(emptyRes.status).toBe(400);
+    expect(((await emptyRes.json()) as ApiErrorResponse).code).toBe(
+      'INVALID_MOVES',
+    );
+
+    const tooLongMoves = Array.from({ length: 15 }, () => 'U');
+    const longRes = await postJson(app, '/api/run', { moves: tooLongMoves });
+    expect(longRes.status).toBe(400);
+    expect(((await longRes.json()) as ApiErrorResponse).code).toBe(
+      'INVALID_MOVES',
+    );
+
+    const badActionRes = await postJson(app, '/api/run', {
+      moves: ['U', 'JUMP'],
+    });
+    expect(badActionRes.status).toBe(400);
+    expect(((await badActionRes.json()) as ApiErrorResponse).code).toBe(
+      'INVALID_MOVES',
+    );
+
+    expect(redis.writeOpsCount).toBe(0);
+  });
+});
+
+describe('Multi-account daily community loop: Heatmap, Leaderboard & Snoovatars (R20, R21)', () => {
+  it('lets two Reddit accounts see each other across heatmap and leaderboard with Snoovatars', async () => {
+    const { app, reddit } = createHarness('2026-11-30T14:00:00.000Z');
+    reddit.snoovatars.set(
+      'ranger_alice',
+      'https://i.redd.it/snoovatar/alice.png',
+    );
+    reddit.snoovatars.set('ranger_bob', 'https://i.redd.it/snoovatar/bob.png');
+
+    // Before anyone plays, dailyPlayerCount MUST be omitted (never 0)
+    const initialDailyRes = await app.request('/api/daily');
+    expect(initialDailyRes.status).toBe(200);
+    const initialDaily = (await initialDailyRes.json()) as DailyStateResponse;
+    expect('dailyPlayerCount' in initialDaily).toBe(false);
+    expect(initialDaily.dailyPlayerCount).toBeUndefined();
+    expect(initialDaily.archiveParks).toHaveLength(1);
+
+    // Account A (ranger_alice) gets caught by Big Rex at (3,5) on step 3
+    reddit.currentUsername = 'ranger_alice';
+    const aliceRunRes = await postJson(app, '/api/run', {
+      moves: PARK_1_CAUGHT_MOVES,
+    });
+    expect(aliceRunRes.status).toBe(200);
+    const aliceRun = (await aliceRunRes.json()) as SubmitRunResponse;
+    expect(aliceRun.isPractice).toBe(false);
+    expect(aliceRun.result.outcome).toBe('caught');
+    expect(aliceRun.result.caught?.reason).toBe('cone');
+    expect(aliceRun.result.caught?.dinoName).toBe('Big Rex');
+    expect(aliceRun.result.caught?.tile).toEqual({ x: 3, y: 5 });
+    expect(aliceRun.userProgress.hasPlayedToday).toBe(true);
+    expect(aliceRun.userProgress.catchesCount).toBe(1);
+    expect(aliceRun.userProgress.catchTiles).toEqual([{ x: 3, y: 5 }]);
+
+    // Account B (ranger_bob) escapes in 10 steps (par)
+    reddit.currentUsername = 'ranger_bob';
+    const bobRunRes = await postJson(app, '/api/run', {
+      moves: PARK_1_PAR_MOVES,
+    });
+    expect(bobRunRes.status).toBe(200);
+    const bobRun = (await bobRunRes.json()) as SubmitRunResponse;
+    expect(bobRun.result.outcome).toBe('escaped');
+    expect(bobRun.result.escaped).toBe(true);
+    expect(bobRun.result.stepsUsed).toBe(10);
+    expect(bobRun.userProgress.bestSteps).toBe(10);
+    expect(bobRun.userProgress.rank).toBe(1);
+    expect(bobRun.userProgress.streak).toBe(1);
+    expect(bobRun.flairUpdated).toBe(true);
+    expect(reddit.flairs).toEqual([
+      {
+        subredditName: 'dinodashtest',
+        username: 'ranger_bob',
+        text: 'Escaped Park #001',
+      },
+    ]);
+
+    // Account A views leaderboard & heatmap -> sees Bob on leaderboard and own "You" ring on heatmap
+    reddit.currentUsername = 'ranger_alice';
+    const aliceLbRes = await app.request('/api/leaderboard');
+    expect(aliceLbRes.status).toBe(200);
+    const aliceLb = (await aliceLbRes.json()) as LeaderboardResponse;
+    expect(aliceLb.totalEscapes).toBe(1);
+    expect(aliceLb.entries).toHaveLength(1);
+    expect(aliceLb.entries[0]).toMatchObject({
+      rank: 1,
+      username: 'ranger_bob',
+      steps: 10,
+      par: 10,
+      snoovatarUrl: 'https://i.redd.it/snoovatar/bob.png',
+    });
+    expect(aliceLb.entries[0]?.isCurrentUser).toBeUndefined();
+    expect(aliceLb.userEntry).toBeNull();
+
+    const aliceHeatRes = await app.request('/api/heatmap');
+    expect(aliceHeatRes.status).toBe(200);
+    const aliceHeat = (await aliceHeatRes.json()) as HeatmapResponse;
+    expect(aliceHeat.totalCatches).toBe(1);
+    expect(aliceHeat.tileCounts['3,5']).toBe(1);
+    expect(aliceHeat.userCatchTiles).toEqual([{ x: 3, y: 5 }]);
+
+    // Account B views heatmap & leaderboard & daily -> sees Alice's catch on heatmap and own Snoovatar row
+    reddit.currentUsername = 'ranger_bob';
+    const bobHeatRes = await app.request('/api/heatmap');
+    expect(bobHeatRes.status).toBe(200);
+    const bobHeat = (await bobHeatRes.json()) as HeatmapResponse;
+    expect(bobHeat.totalCatches).toBe(1);
+    expect(bobHeat.tileCounts['3,5']).toBe(1);
+    expect(bobHeat.userCatchTiles).toEqual([]);
+
+    const bobLbRes = await app.request('/api/leaderboard');
+    const bobLb = (await bobLbRes.json()) as LeaderboardResponse;
+    expect(bobLb.entries[0]?.isCurrentUser).toBe(true);
+    expect(bobLb.userEntry?.username).toBe('ranger_bob');
+    expect(bobLb.userEntry?.rank).toBe(1);
+
+    const bobDailyRes = await app.request('/api/daily');
+    const bobDaily = (await bobDailyRes.json()) as DailyStateResponse;
+    expect(bobDaily.dailyPlayerCount).toBe(1);
+    expect(bobDaily.snoovatarUrl).toBe('https://i.redd.it/snoovatar/bob.png');
+  });
+
+  it('orders equal-step ties by earliest finish with standard competition ranking (1, 1, 3) and pins outside-top-10 userEntry', async () => {
+    const harness = createHarness('2026-11-30T09:00:00.000Z');
+    const { app, reddit } = harness;
+
+    // u_slower_early escapes in 12 steps at 09:00:00
+    reddit.currentUsername = 'u_slower_early';
+    await postJson(app, '/api/run', { moves: PARK_1_SLOWER_ESCAPE_MOVES });
+
+    // u_par_first escapes in 10 steps at 09:00:05
+    harness.advanceMs(5_000);
+    reddit.currentUsername = 'u_par_first';
+    await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
+
+    // u_par_second escapes in 10 steps at 09:00:10
+    harness.advanceMs(5_000);
+    reddit.currentUsername = 'u_par_second';
+    await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
+
+    // u_par_first replays with worse 12 steps -> must NOT regress bestSteps or earliest finish tie-break!
+    harness.advanceMs(5_000);
+    reddit.currentUsername = 'u_par_first';
+    const replayWorseRes = await postJson(app, '/api/run', {
+      moves: PARK_1_SLOWER_ESCAPE_MOVES,
+    });
+    const replayWorse = (await replayWorseRes.json()) as SubmitRunResponse;
+    expect(replayWorse.userProgress.bestSteps).toBe(10);
+    expect(replayWorse.userProgress.rank).toBe(1);
+
+    const lbRes = await app.request('/api/leaderboard');
+    const lb = (await lbRes.json()) as LeaderboardResponse;
+    expect(
+      lb.entries.map((e) => ({
+        username: e.username,
+        steps: e.steps,
+        rank: e.rank,
+      })),
+    ).toEqual([
+      { username: 'u_par_first', steps: 10, rank: 1 },
+      { username: 'u_par_second', steps: 10, rank: 1 },
+      { username: 'u_slower_early', steps: 12, rank: 3 },
+    ]);
+
+    // Add 9 more 10-step finishers so 11 players total have 10 steps (top 10 is full of 10-step players)
+    for (let i = 1; i <= 9; i += 1) {
+      harness.advanceMs(1_000);
+      reddit.currentUsername = `u_extra_${i}`;
+      await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
+    }
+
+    // Check pinned userEntry for u_slower_early (outside top 10, 12th overall behind 11 10-step players -> rank 12)
+    reddit.currentUsername = 'u_slower_early';
+    reddit.snoovatars.set(
+      'u_slower_early',
+      'https://i.redd.it/snoovatar/slower.png',
+    );
+    const outsideLbRes = await app.request('/api/leaderboard');
+    const outsideLb = (await outsideLbRes.json()) as LeaderboardResponse;
+    expect(outsideLb.entries).toHaveLength(10);
+    expect(outsideLb.totalEscapes).toBe(12);
+    expect(outsideLb.userEntry).toMatchObject({
+      rank: 12,
+      username: 'u_slower_early',
+      steps: 12,
+      par: 10,
+      snoovatarUrl: 'https://i.redd.it/snoovatar/slower.png',
+      isCurrentUser: true,
+    });
+  });
+});
+
+describe('Practice isolation (R24)', () => {
+  it('never mutates daily leaderboard, heatmap, best, or streak during practice runs', async () => {
+    const { app, redis, reddit } = createHarness('2026-11-30T12:00:00.000Z');
+    reddit.currentUsername = 'ranger_practice';
+
+    // Load archive park #2 via ?park=2
+    const dailyPracticeRes = await app.request('/api/daily?park=2');
+    expect(dailyPracticeRes.status).toBe(200);
+    const dailyPractice = (await dailyPracticeRes.json()) as DailyStateResponse;
+    expect(dailyPractice.isPractice).toBe(true);
+    expect(dailyPractice.level.parkNumber).toBe(2);
+    expect(dailyPractice.level.isPractice).toBe(true);
+
+    // Practice caught run on park #2
+    const caughtPracticeRes = await postJson(app, '/api/run', {
+      moves: PARK_2_CAUGHT_MOVES,
+      parkNumber: 2,
+    });
+    expect(caughtPracticeRes.status).toBe(200);
+    const caughtPractice =
+      (await caughtPracticeRes.json()) as SubmitRunResponse;
+    expect(caughtPractice.isPractice).toBe(true);
+    expect(caughtPractice.result.outcome).toBe('caught');
+
+    // Practice escaped run on park #2
+    const escapedPracticeRes = await postJson(app, '/api/run', {
+      moves: PARK_2_PAR_MOVES,
+      parkNumber: 2,
+      isPractice: true,
+    });
+    expect(escapedPracticeRes.status).toBe(200);
+    const escapedPractice =
+      (await escapedPracticeRes.json()) as SubmitRunResponse;
+    expect(escapedPractice.isPractice).toBe(true);
+    expect(escapedPractice.result.escaped).toBe(true);
+    expect(escapedPractice.result.stepsUsed).toBe(9);
+
+    // Practice flag on today's park number also isolates from Redis writes
+    const todayPracticeRes = await postJson(app, '/api/run', {
+      moves: PARK_1_PAR_MOVES,
+      parkNumber: 1,
+      isPractice: true,
+    });
+    expect(todayPracticeRes.status).toBe(200);
+    expect(((await todayPracticeRes.json()) as SubmitRunResponse).isPractice).toBe(
+      true,
+    );
+
+    const dayKey = '2026-11-30';
+    expect(redis.writeOpsCount).toBe(0);
+    expect(await redis.zCard(lbKey(dayKey))).toBe(0);
+    expect(await redis.hGetAll(heatKey(dayKey))).toEqual({});
+    expect(await redis.get(bestKey(dayKey, 'ranger_practice'))).toBeUndefined();
+    expect(await redis.get(streakKey('ranger_practice'))).toBeUndefined();
+  });
+});
+
+describe('UTC daily streak progression (R23)', () => {
+  it('increments on consecutive UTC days, keeps count on same-day replay, and resets to 1 after a skipped day', async () => {
+    const harness = createHarness('2026-11-30T18:00:00.000Z');
+    const { app, reddit } = harness;
+    reddit.currentUsername = 'ranger_streak';
+
+    // Day 1 (2026-11-30, Park #1): first escape -> streak 1
+    const day1First = (await (
+      await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES })
+    ).json()) as SubmitRunResponse;
+    expect(day1First.userProgress.streak).toBe(1);
+
+    // Day 1 replay escape -> keeps streak 1
+    harness.advanceMs(10_000);
+    const day1Replay = (await (
+      await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES })
+    ).json()) as SubmitRunResponse;
+    expect(day1Replay.userProgress.streak).toBe(1);
+
+    // Day 2 (2026-12-01, Park #2): caught first -> preserves active streak 1, then escape -> increments to 2!
+    harness.setNow(new Date('2026-12-01T08:00:00.000Z'));
+    const day2Caught = (await (
+      await postJson(app, '/api/run', { moves: PARK_2_CAUGHT_MOVES })
+    ).json()) as SubmitRunResponse;
+    expect(day2Caught.userProgress.streak).toBe(1);
+
+    harness.advanceMs(5_000);
+    const day2Escape = (await (
+      await postJson(app, '/api/run', { moves: PARK_2_PAR_MOVES })
+    ).json()) as SubmitRunResponse;
+    expect(day2Escape.result.escaped).toBe(true);
+    expect(day2Escape.userProgress.streak).toBe(2);
+
+    // Same-day replay on Day 2 -> keeps streak 2
+    harness.advanceMs(5_000);
+    const day2Replay = (await (
+      await postJson(app, '/api/run', { moves: PARK_2_PAR_MOVES })
+    ).json()) as SubmitRunResponse;
+    expect(day2Replay.userProgress.streak).toBe(2);
+
+    // Skip Day 3 (2026-12-02) -> arrive on Day 4 (2026-12-03, Park #2)
+    harness.setNow(new Date('2026-12-03T10:00:00.000Z'));
+    const day4DailyBefore = (await (
+      await app.request('/api/daily')
+    ).json()) as DailyStateResponse;
+    expect(day4DailyBefore.userProgress.streak).toBe(0);
+
+    const day4Escape = (await (
+      await postJson(app, '/api/run', { moves: PARK_2_PAR_MOVES })
+    ).json()) as SubmitRunResponse;
+    expect(day4Escape.userProgress.streak).toBe(1);
+  });
+});
+
+describe('POST /api/share-comment — Verified spoiler-free card & clipboard fallback (R22, BG §15.2)', () => {
+  it('posts exact two-line spoiler-free card from verified progress and falls back cleanly when comment API fails', async () => {
+    const { app, reddit, context } = createHarness('2026-11-30T15:00:00.000Z');
+    reddit.currentUsername = 'ranger_sharer';
+
+    // Rejects sharing before playing today
+    const beforePlayRes = await postJson(app, '/api/share-comment', {});
+    expect(beforePlayRes.status).toBe(400);
+    expect(((await beforePlayRes.json()) as ApiErrorResponse).code).toBe(
+      'NO_VERIFIED_RUN',
+    );
+
+    // Rejects client-forged shareText
+    const forgedShareRes = await postJson(app, '/api/share-comment', {
+      shareText: '🦖 Dino Dash #001 · 1 step · eaten 0× 😎',
+    });
+    expect(forgedShareRes.status).toBe(400);
+    expect(((await forgedShareRes.json()) as ApiErrorResponse).code).toBe(
+      'TAMPERED_PAYLOAD',
+    );
+
+    // Play 2 caught runs + 1 par escape (10 steps)
+    await postJson(app, '/api/run', { moves: PARK_1_CAUGHT_MOVES });
+    await postJson(app, '/api/run', { moves: PARK_1_CAUGHT_MOVES });
+    await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
+
+    const expectedCard =
+      '🦖 Dino Dash #001 · 10 steps · eaten 2×\n🟥🟥🟩 · par 10 · 🦶 1';
+
+    // 1. Permitted comment post succeeds
+    const shareOkRes = await postJson(app, '/api/share-comment', {});
+    expect(shareOkRes.status).toBe(200);
+    const shareOk = (await shareOkRes.json()) as ShareCommentResponse;
+    expect(shareOk).toEqual({
+      posted: true,
+      canPostComment: true,
+      useClipboardFallback: false,
+      shareText: expectedCard,
+      commentId: 't1_comment_1',
+      message: 'Posted! Go see who beat you.',
+    });
+    expect(hasShareSpoilers(shareOk.shareText)).toBe(false);
+    expect(reddit.comments[0]).toEqual({
+      id: 't3_dinopost01',
+      commentId: 't1_comment_1',
+      text: expectedCard,
+      runAs: 'USER',
+    });
+
+    // 2. Comment API failure -> 200 clipboard fallback
+    reddit.failSubmitComment = true;
+    const shareApiFailRes = await postJson(app, '/api/share-comment', {});
+    expect(shareApiFailRes.status).toBe(200);
+    const shareApiFail = (await shareApiFailRes.json()) as ShareCommentResponse;
+    expect(shareApiFail).toEqual({
+      posted: false,
+      canPostComment: false,
+      useClipboardFallback: true,
+      shareText: expectedCard,
+      message: 'Copied. Paste it in the comments.',
+    });
+
+    // 3. Missing t3_ postId -> 200 clipboard fallback
+    reddit.failSubmitComment = false;
+    context.postId = undefined;
+    const shareNoPostRes = await postJson(app, '/api/share-comment', {});
+    expect(shareNoPostRes.status).toBe(200);
+    const shareNoPost = (await shareNoPostRes.json()) as ShareCommentResponse;
+    expect(shareNoPost.posted).toBe(false);
+    expect(shareNoPost.useClipboardFallback).toBe(true);
+    expect(shareNoPost.shareText).toBe(expectedCard);
+  });
+});
+
+describe('Graceful Redis & Reddit error handling + internal Devvit endpoints (N6, BG §14.6)', () => {
+  it('degrades calmly across /api/leaderboard, /api/heatmap, /api/daily, and /api/run when Redis fails', async () => {
+    const { app, redis, reddit } = createHarness('2026-11-30T16:00:00.000Z');
+    redis.shouldFail = true;
+    reddit.failFlair = true;
+
+    const lbRes = await app.request('/api/leaderboard');
+    expect(lbRes.status).toBe(503);
+    const lbErr = (await lbRes.json()) as ApiErrorResponse;
+    expect(lbErr).toEqual({
+      status: 'error',
+      code: 'LEADERBOARD_UNAVAILABLE',
+      message: 'The leaderboard is napping. Your run still counts.',
+    });
+
+    const heatRes = await app.request('/api/heatmap');
+    expect(heatRes.status).toBe(200);
+    const heat = (await heatRes.json()) as HeatmapResponse;
+    expect(heat).toEqual({
+      dayKey: '2026-11-30',
+      parkNumber: 1,
+      tileCounts: {},
+      totalCatches: 0,
+      userCatchTiles: [],
+    });
+
+    const dailyRes = await app.request('/api/daily');
+    expect(dailyRes.status).toBe(200);
+    const daily = (await dailyRes.json()) as DailyStateResponse;
+    expect('dailyPlayerCount' in daily).toBe(false);
+    expect(daily.userProgress.hasPlayedToday).toBe(false);
+
+    const runRes = await postJson(app, '/api/run', {
+      moves: PARK_1_PAR_MOVES,
+    });
+    expect(runRes.status).toBe(200);
+    const run = (await runRes.json()) as SubmitRunResponse;
+    expect(run.result.escaped).toBe(true);
+    expect(run.result.stepsUsed).toBe(10);
+    expect(run.userProgress.hasPlayedToday).toBe(true);
+    expect(run.flairUpdated).toBe(false);
+  });
+
+  it('keeps /internal/menu/post-create and /internal/triggers/on-app-install working cleanly', async () => {
+    const { app, reddit } = createHarness('2026-11-30T12:00:00.000Z');
+
+    const menuRes = await app.request('/internal/menu/post-create', {
+      method: 'POST',
+    });
+    expect(menuRes.status).toBe(200);
+    expect(await menuRes.json()).toEqual({
+      navigateTo: 'https://reddit.com/r/dinodashtest/comments/t3_post_1',
+    });
+    expect(reddit.customPosts[0]?.title).toBe(
+      'Dino Dash #001 · Monday park · Can you escape in 10?',
+    );
+
+    const installRes = await postJson(app, '/internal/triggers/on-app-install', {
+      type: 'OnAppInstall',
+    });
+    expect(installRes.status).toBe(200);
+    const installJson = (await installRes.json()) as { status: string };
+    expect(installJson.status).toBe('success');
+
+    reddit.failSubmitPost = true;
+    const menuFailRes = await app.request('/internal/menu/post-create', {
+      method: 'POST',
+    });
+    expect(menuFailRes.status).toBe(400);
+  });
+});

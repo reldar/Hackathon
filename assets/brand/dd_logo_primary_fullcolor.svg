@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 112" width="360" height="112" fill="none">
+  <!-- Clear space >= 32 (cap height of D) on all sides -->
+  <g transform="translate(32 32) scale(0.75)">
+    <g stroke="#10291F" stroke-width="2.5" stroke-linecap="round">
+      <line x1="4" y1="22" x2="19" y2="22" />
+      <line x1="8.5" y1="32" x2="19" y2="32" />
+      <line x1="13" y1="42" x2="19" y2="42" />
+    </g>
+    <g fill="#FF7A1A" stroke="#10291F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 23 32 C 23 26.5 28.5 21 35 21 C 39 21 41 25.5 41 32 C 41 38.5 39 43 35 43 C 28.5 43 23 37.5 23 32 Z" />
+      <path transform="translate(48.5 17.5) rotate(-28)" d="M -7 0 C -7 -3.5 -3 -5 1 -4.2 C 5.2 -3.4 8 -1.8 8 0 C 8 1.8 5.2 3.4 1 4.2 C -3 5 -7 3.5 -7 0 Z" />
+      <path transform="translate(52 32)" d="M -7 0 C -7 -3.5 -3 -5 1 -4.2 C 5.2 -3.4 8 -1.8 8 0 C 8 1.8 5.2 3.4 1 4.2 C -3 5 -7 3.5 -7 0 Z" />
+      <path transform="translate(48.5 46.5) rotate(28)" d="M -7 0 C -7 -3.5 -3 -5 1 -4.2 C 5.2 -3.4 8 -1.8 8 0 C 8 1.8 5.2 3.4 1 4.2 C -3 5 -7 3.5 -7 0 Z" />
+    </g>
+  </g>
+  <text
+    x="94"
+    y="71"
+    fill="#10291F"
+    font-family="'Lilita One', 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif"
+    font-size="44"
+    font-weight="400"
+    letter-spacing="0.02em"
+  >DINO DASH</text>
+</svg>

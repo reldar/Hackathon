@@ -1,0 +1,368 @@
+import { useEffect, useId, useRef, type ComponentType } from 'react';
+import { MICROCOPY } from '../../brand/copy';
+import {
+  ArrowRight,
+  HideIcon,
+  Play,
+  RotateCcw,
+  X,
+  type ChromeIconProps,
+  type CustomIconProps,
+} from './Icons';
+
+export interface HowToPlayModalProps {
+  /** Controlled open state. Never auto-opens on mount (PRD R10). */
+  readonly open: boolean;
+  /** Called when the player closes the card via Escape, scrim click, or button. */
+  readonly onClose: () => void;
+}
+
+interface RuleItem {
+  readonly id: string;
+  readonly icon: ComponentType<ChromeIconProps> | ComponentType<CustomIconProps>;
+  readonly heading: string;
+  readonly detail: string;
+}
+
+const CORE_RULES: readonly RuleItem[] = [
+  {
+    id: 'plan',
+    icon: ArrowRight,
+    heading: 'Plan your escape.',
+    detail:
+      'Tap arrows to build a 14-step plan. Grab the backpack, then reach the helipad to get out of the park.',
+  },
+  {
+    id: 'hide',
+    icon: HideIcon,
+    heading: 'Hide on a fern, watch the twigs.',
+    detail:
+      'Hiding on a fern keeps dinosaurs from seeing you. Stepping on a twig makes nearby dinosaurs turn to face it.',
+  },
+  {
+    id: 'run',
+    icon: Play,
+    heading: 'Press Run to test it.',
+    detail:
+      'Every step plays out in order. Stay out of dinosaur vision cones and off their patrol tiles.',
+  },
+  {
+    id: 'rewind',
+    icon: RotateCcw,
+    heading: 'Rewind if you get caught.',
+    detail:
+      'Rewind brings you back with your whole plan intact. Tweak a step and try again.',
+  },
+] as const;
+
+const MODAL_CSS = `
+  @keyframes dd-htp-fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .dd-htp-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding:
+      max(var(--dd-space-4), env(safe-area-inset-top))
+      max(var(--dd-space-4), env(safe-area-inset-right))
+      max(var(--dd-space-4), env(safe-area-inset-bottom))
+      max(var(--dd-space-4), env(safe-area-inset-left));
+    background-color: var(--dd-scrim);
+    overflow-y: auto;
+  }
+
+  .dd-htp-card {
+    width: 100%;
+    max-width: 380px;
+    margin: auto;
+    padding: var(--dd-space-5);
+    background-color: var(--dd-surface);
+    color: var(--dd-text);
+    border: var(--dd-stroke) solid var(--dd-outline);
+    border-radius: var(--dd-radius-card);
+    box-shadow: var(--dd-shadow-card);
+    font-family: var(--dd-font-ui);
+    display: flex;
+    flex-direction: column;
+    gap: var(--dd-space-4);
+    animation: dd-htp-fade-in var(--dd-dur-card) var(--dd-ease-out) both;
+  }
+
+  .dd-htp-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--dd-space-2);
+  }
+
+  .dd-htp-title {
+    margin: 0;
+    font-family: var(--dd-font-ui);
+    font-size: var(--dd-text-title);
+    line-height: var(--dd-lh-title);
+    font-weight: 800;
+    color: var(--dd-text);
+  }
+
+  .dd-htp-title:focus {
+    outline: none;
+  }
+
+  .dd-htp-title:focus-visible {
+    outline: 3px solid var(--dd-focus);
+    outline-offset: 2px;
+    border-radius: var(--dd-radius-slot);
+  }
+
+  .dd-htp-close {
+    min-width: var(--dd-tap-min);
+    min-height: var(--dd-tap-min);
+    padding: 0;
+    border: none;
+    border-radius: var(--dd-radius-s);
+    background-color: transparent;
+    color: var(--dd-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .dd-htp-close:focus-visible {
+    outline: 3px solid var(--dd-focus);
+    outline-offset: 2px;
+  }
+
+  .dd-htp-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--dd-space-3);
+  }
+
+  .dd-htp-item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--dd-space-3);
+    text-align: left;
+  }
+
+  .dd-htp-icon {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--dd-text);
+    margin-top: 2px;
+  }
+
+  .dd-htp-copy {
+    margin: 0;
+    font-size: var(--dd-text-body);
+    line-height: var(--dd-lh-body);
+    font-weight: 600;
+    color: var(--dd-text-muted);
+  }
+
+  .dd-htp-copy-lead {
+    font-weight: 800;
+    color: var(--dd-text);
+  }
+
+  .dd-htp-done {
+    min-height: 48px;
+    width: 100%;
+    padding: 0 var(--dd-space-5);
+    border: var(--dd-stroke) solid var(--dd-outline);
+    border-radius: var(--dd-radius-key);
+    background-color: var(--dd-ranger-500);
+    color: var(--dd-white);
+    box-shadow: var(--dd-shadow-key);
+    font-family: var(--dd-font-ui);
+    font-size: var(--dd-text-body);
+    line-height: var(--dd-lh-body);
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform var(--dd-dur-instant) ease-out;
+  }
+
+  .dd-htp-done:active {
+    transform: translateY(3px);
+    box-shadow: none;
+  }
+
+  .dd-htp-done:focus-visible {
+    outline: 3px solid var(--dd-focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dd-htp-card {
+      animation: none;
+    }
+
+    .dd-htp-done {
+      transition: none;
+    }
+
+    .dd-htp-done:active {
+      transform: none;
+    }
+  }
+`;
+
+export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
+  const titleId = useId();
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const doneButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    titleRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+
+      if (event.key === 'Tab') {
+        const focusable = [
+          closeButtonRef.current,
+          doneButtonRef.current,
+        ].filter((el): el is HTMLButtonElement => el !== null);
+
+        if (focusable.length === 0) {
+          return;
+        }
+
+        const first = focusable[0]!;
+        const last = focusable[focusable.length - 1]!;
+        const active = document.activeElement;
+
+        if (event.shiftKey) {
+          if (active === first || active === titleRef.current) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (active === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      const trigger = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (trigger && trigger.isConnected) {
+        trigger.focus();
+      }
+    };
+  }, [open]);
+
+  if (!open) {
+    return null;
+  }
+
+  return (
+    <>
+      <style>{MODAL_CSS}</style>
+      <div
+        className="dd-htp-scrim"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            onClose();
+          }
+        }}
+      >
+        <div
+          className="dd-htp-card"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+        >
+          <div className="dd-htp-header">
+            <h2
+              id={titleId}
+              ref={titleRef}
+              tabIndex={-1}
+              className="dd-htp-title"
+            >
+              {MICROCOPY.howToPlayButton}
+            </h2>
+            <button
+              ref={closeButtonRef}
+              type="button"
+              className="dd-htp-close"
+              aria-label="Close how to play"
+              onClick={onClose}
+            >
+              <X size={24} strokeWidth={2.5} />
+            </button>
+          </div>
+
+          <ul className="dd-htp-list">
+            {CORE_RULES.map((rule) => {
+              const Icon = rule.icon;
+              return (
+                <li key={rule.id} className="dd-htp-item">
+                  <span className="dd-htp-icon" aria-hidden="true">
+                    <Icon size={24} strokeWidth={2.5} />
+                  </span>
+                  <p className="dd-htp-copy">
+                    <span className="dd-htp-copy-lead">{rule.heading}</span>{' '}
+                    {rule.detail}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+
+          <button
+            ref={doneButtonRef}
+            type="button"
+            className="dd-htp-done"
+            onClick={onClose}
+          >
+            Got it
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}

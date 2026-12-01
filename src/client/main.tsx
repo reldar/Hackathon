@@ -1,4 +1,5 @@
 import '../brand/tokens.css';
+import '../brand/fonts.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

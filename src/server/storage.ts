@@ -1,0 +1,588 @@
+/**
+ * Dino Dash — Injectable Server Storage, Leaderboard Ranking & Streak Persistence
+ * (PRD R20–R24, N3, N6, BRANDGUIDELINE §16.1–16.2)
+ */
+
+import {
+  bestKey,
+  coordsEqual,
+  formatParkNumber,
+  heatKey,
+  isInBounds,
+  lbKey,
+  streakKey,
+  toCoordKey,
+  type AttemptHistoryEntry,
+  type Coord,
+  type LevelDefinition,
+  type SimulationResult,
+  type UserDailyProgress,
+} from '../shared/types';
+
+// ---------------------------------------------------------------------------
+// Injectable Runtime Ports (Compatible with `@devvit/web/server` & Vitest Mocks)
+// ---------------------------------------------------------------------------
+
+export interface ZRangeByOptions {
+  readonly reverse?: boolean;
+  readonly by: 'score' | 'lex' | 'rank';
+  readonly limit?: {
+    readonly offset: number;
+    readonly count: number;
+  };
+}
+
+export interface ZMemberEntry {
+  readonly member: string;
+  readonly score: number;
+}
+
+export interface RedisLike {
+  get(key: string): Promise<string | undefined>;
+  set(key: string, value: string): Promise<unknown>;
+  zAdd(key: string, ...members: ZMemberEntry[]): Promise<number>;
+  zRange(
+    key: string,
+    start: number | string,
+    stop: number | string,
+    options?: ZRangeByOptions,
+  ): Promise<ZMemberEntry[]>;
+  zScore(key: string, member: string): Promise<number | undefined>;
+  zRank(key: string, member: string): Promise<number | undefined>;
+  zCard(key: string): Promise<number>;
+  hIncrBy(key: string, field: string, value: number): Promise<number>;
+  hGetAll(key: string): Promise<Record<string, string>>;
+}
+
+export interface RedditLike {
+  getCurrentUsername(): Promise<string | undefined>;
+  getSnoovatarUrl(username: string): Promise<string | undefined>;
+  setUserFlair(options: {
+    subredditName: string;
+    username: string;
+    text?: string;
+  }): Promise<void>;
+  submitComment(options: {
+    id: `t3_${string}`;
+    text: string;
+    runAs?: 'USER' | 'APP';
+  }): Promise<{ readonly id: string }>;
+  submitCustomPost(options: {
+    subredditName?: string;
+    title: string;
+  }): Promise<{ readonly id: string }>;
+}
+
+export interface ServerContextLike {
+  readonly postId?: string;
+  readonly subredditName?: string;
+}
+
+export interface StreakRecord {
+  readonly count: number;
+  readonly lastDayKey: string;
+}
+
+export const SCORE_TIMESTAMP_DIVISOR = 1e15 as const;
+
+export const EMPTY_PROGRESS: UserDailyProgress = {
+  hasPlayedToday: false,
+  attemptsCount: 0,
+  catchesCount: 0,
+  escaped: false,
+  bestSteps: null,
+  rank: null,
+  streak: 0,
+  attemptHistory: [],
+  catchTiles: [],
+};
+
+// ---------------------------------------------------------------------------
+// Composite Score & Competition Ranking Helpers (BG §16.2)
+// ---------------------------------------------------------------------------
+
+/**
+ * Encodes `steps` and `completedAtMs` into a single sorted-set score:
+ * `steps + completedAtMs / 1e15` so fewer steps win and ties sort by earliest finish.
+ */
+export function encodeLeaderboardScore(
+  steps: number,
+  completedAtMs: number,
+): number {
+  const cleanSteps = Math.max(1, Math.trunc(steps));
+  const cleanTime = Math.max(0, Math.trunc(completedAtMs));
+  return cleanSteps + cleanTime / SCORE_TIMESTAMP_DIVISOR;
+}
+
+/**
+ * Decodes integer `steps` and optional `completedAtMs` from a composite sorted-set score.
+ */
+export function decodeLeaderboardScore(score: number): {
+  readonly steps: number;
+  readonly completedAtMs?: number;
+} {
+  const steps = Math.max(1, Math.floor(score));
+  const fractional = score - steps;
+  if (fractional > 0) {
+    const completedAtMs = Math.round(fractional * SCORE_TIMESTAMP_DIVISOR);
+    if (Number.isFinite(completedAtMs) && completedAtMs > 0) {
+      return { steps, completedAtMs };
+    }
+  }
+  return { steps };
+}
+
+export interface RankedRawEntry {
+  readonly member: string;
+  readonly steps: number;
+  readonly completedAtMs?: number;
+  readonly rank: number;
+}
+
+/**
+ * Applies standard competition ranking (`1, 2, 2, 4`) to sorted leaderboard items (BG §16.2):
+ * players with identical step counts share the same rank number, ordered by who finished first.
+ */
+export function assignCompetitionRanks(
+  rawEntries: readonly ZMemberEntry[],
+): RankedRawEntry[] {
+  let prevSteps: number | null = null;
+  let prevRank = 1;
+
+  return rawEntries.map((item, idx) => {
+    const { steps, completedAtMs } = decodeLeaderboardScore(item.score);
+    const rank =
+      prevSteps !== null && steps === prevSteps ? prevRank : idx + 1;
+    prevSteps = steps;
+    prevRank = rank;
+
+    return {
+      member: item.member,
+      steps,
+      ...(completedAtMs !== undefined ? { completedAtMs } : {}),
+      rank,
+    };
+  });
+}
+
+/**
+ * Computes standard competition rank for `steps` in `lb:{day}`:
+ * `1 + (number of players with strictly fewer steps, i.e. score <= steps - 0.5)`.
+ */
+export async function computeCompetitionRank(
+  redis: RedisLike,
+  dayKey: string,
+  steps: number,
+  zRankFallback?: number,
+): Promise<number> {
+  const cleanSteps = Math.max(1, Math.trunc(steps));
+  if (cleanSteps <= 1) {
+    return 1;
+  }
+
+  try {
+    const strictlyBetter = await redis.zRange(
+      lbKey(dayKey),
+      0,
+      cleanSteps - 0.5,
+      {
+        by: 'score',
+        limit: { offset: 0, count: 100_000 },
+      },
+    );
+    return strictlyBetter.length + 1;
+  } catch {
+    return zRankFallback !== undefined ? zRankFallback + 1 : 1;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Streak Calculation Helpers (PRD R23)
+// ---------------------------------------------------------------------------
+
+export function parseStreakRecord(
+  raw: string | undefined,
+): StreakRecord | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<StreakRecord>;
+    if (
+      typeof parsed.count === 'number' &&
+      Number.isFinite(parsed.count) &&
+      parsed.count > 0 &&
+      typeof parsed.lastDayKey === 'string' &&
+      parsed.lastDayKey.length > 0
+    ) {
+      return {
+        count: Math.trunc(parsed.count),
+        lastDayKey: parsed.lastDayKey,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Returns the user's active streak count on `dayKey`:
+ * preserved if their last escape was today (`dayKey`) or yesterday (`yesterdayKey`), else `0`.
+ */
+export function computeActiveStreak(
+  stored: StreakRecord | null,
+  dayKey: string,
+  yesterdayKey: string,
+): number {
+  if (!stored || stored.count <= 0) {
+    return 0;
+  }
+  if (stored.lastDayKey === dayKey || stored.lastDayKey === yesterdayKey) {
+    return stored.count;
+  }
+  return 0;
+}
+
+/**
+ * Computes updated `StreakRecord` upon a verified daily escape:
+ * - `lastDayKey === dayKey` -> keep `count` (same-day replay)
+ * - `lastDayKey === yesterdayKey` -> `count + 1` (consecutive UTC day)
+ * - otherwise -> `1` (first escape or reset after skipped day)
+ */
+export function computeNextEscapeStreak(
+  stored: StreakRecord | null,
+  dayKey: string,
+  yesterdayKey: string,
+): StreakRecord {
+  if (stored && stored.count > 0) {
+    if (stored.lastDayKey === dayKey) {
+      return { count: stored.count, lastDayKey: dayKey };
+    }
+    if (stored.lastDayKey === yesterdayKey) {
+      return { count: stored.count + 1, lastDayKey: dayKey };
+    }
+  }
+  return { count: 1, lastDayKey: dayKey };
+}
+
+// ---------------------------------------------------------------------------
+// Safe Reddit & Redis Readers
+// ---------------------------------------------------------------------------
+
+export async function safeGetUsername(
+  reddit: RedditLike,
+): Promise<string | null> {
+  try {
+    const username = await reddit.getCurrentUsername();
+    return username && username.trim().length > 0 ? username : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function safeGetSnoovatar(
+  reddit: RedditLike,
+  username: string | null,
+): Promise<string | undefined> {
+  if (!username) return undefined;
+  try {
+    const url = await reddit.getSnoovatarUrl(username);
+    return url && url.trim().length > 0 ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function sanitizeAttemptHistory(raw: unknown): AttemptHistoryEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (item): item is AttemptHistoryEntry =>
+      item === 'caught' || item === 'escaped',
+  );
+}
+
+function sanitizeCatchTiles(raw: unknown): Coord[] {
+  if (!Array.isArray(raw)) return [];
+  const unique: Coord[] = [];
+  for (const item of raw) {
+    if (
+      item &&
+      typeof item === 'object' &&
+      typeof (item as Coord).x === 'number' &&
+      typeof (item as Coord).y === 'number'
+    ) {
+      const coord: Coord = {
+        x: Math.trunc((item as Coord).x),
+        y: Math.trunc((item as Coord).y),
+      };
+      if (isInBounds(coord) && !unique.some((existing) => coordsEqual(existing, coord))) {
+        unique.push(coord);
+      }
+    }
+  }
+  return unique;
+}
+
+export async function safeReadUserProgress(
+  redis: RedisLike,
+  dayKey: string,
+  yesterdayKey: string,
+  username: string | null,
+): Promise<UserDailyProgress> {
+  if (!username) return EMPTY_PROGRESS;
+
+  try {
+    const [rawBest, rawStreak] = await Promise.all([
+      redis.get(bestKey(dayKey, username)),
+      redis.get(streakKey(username)),
+    ]);
+
+    const activeStreak = computeActiveStreak(
+      parseStreakRecord(rawStreak),
+      dayKey,
+      yesterdayKey,
+    );
+
+    if (!rawBest) {
+      return { ...EMPTY_PROGRESS, streak: activeStreak };
+    }
+
+    const parsed = JSON.parse(rawBest) as Partial<UserDailyProgress>;
+    const escaped = Boolean(parsed.escaped);
+    const bestSteps =
+      typeof parsed.bestSteps === 'number' && Number.isFinite(parsed.bestSteps)
+        ? Math.trunc(parsed.bestSteps)
+        : null;
+
+    let rank =
+      typeof parsed.rank === 'number' && Number.isFinite(parsed.rank)
+        ? Math.trunc(parsed.rank)
+        : null;
+
+    if (escaped && bestSteps !== null) {
+      rank = await computeCompetitionRank(
+        redis,
+        dayKey,
+        bestSteps,
+        rank !== null ? rank - 1 : undefined,
+      );
+    }
+
+    return {
+      hasPlayedToday: Boolean(parsed.hasPlayedToday),
+      attemptsCount:
+        typeof parsed.attemptsCount === 'number' &&
+        Number.isFinite(parsed.attemptsCount)
+          ? Math.max(0, Math.trunc(parsed.attemptsCount))
+          : 0,
+      catchesCount:
+        typeof parsed.catchesCount === 'number' &&
+        Number.isFinite(parsed.catchesCount)
+          ? Math.max(0, Math.trunc(parsed.catchesCount))
+          : 0,
+      escaped,
+      bestSteps,
+      rank,
+      streak: activeStreak,
+      attemptHistory: sanitizeAttemptHistory(parsed.attemptHistory),
+      catchTiles: sanitizeCatchTiles(parsed.catchTiles),
+    };
+  } catch {
+    return EMPTY_PROGRESS;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Daily Run Persistence & Non-Fatal Flair Update (PRD R20–R23, N6)
+// ---------------------------------------------------------------------------
+
+export function synthesizeEphemeralProgress(
+  result: SimulationResult,
+): UserDailyProgress {
+  const dinoCatchTile =
+    result.caught && result.caught.reason !== 'out_of_steps'
+      ? [result.caught.tile]
+      : [];
+
+  return {
+    hasPlayedToday: true,
+    attemptsCount: 1,
+    catchesCount: result.escaped ? 0 : 1,
+    escaped: result.escaped,
+    bestSteps: result.escaped ? result.stepsUsed : null,
+    rank: null,
+    streak: 0,
+    attemptHistory: [result.escaped ? 'escaped' : 'caught'],
+    catchTiles: dinoCatchTile,
+  };
+}
+
+export interface RecordDailyRunParams {
+  readonly redis: RedisLike;
+  readonly reddit: RedditLike;
+  readonly subredditName?: string;
+  readonly dayKey: string;
+  readonly yesterdayKey: string;
+  readonly nowMs: number;
+  readonly username: string | null;
+  readonly todayLevel: LevelDefinition;
+  readonly result: SimulationResult;
+}
+
+export interface RecordDailyRunResult {
+  readonly userProgress: UserDailyProgress;
+  readonly flairUpdated?: boolean;
+}
+
+export async function recordDailyRunInRedis(
+  params: RecordDailyRunParams,
+): Promise<RecordDailyRunResult> {
+  const {
+    redis,
+    reddit,
+    subredditName,
+    dayKey,
+    yesterdayKey,
+    nowMs,
+    username,
+    todayLevel,
+    result,
+  } = params;
+
+  if (!username) {
+    return {
+      userProgress: synthesizeEphemeralProgress(result),
+    };
+  }
+
+  try {
+    const [rawBest, rawStreak] = await Promise.all([
+      redis.get(bestKey(dayKey, username)),
+      redis.get(streakKey(username)),
+    ]);
+
+    const storedStreak = parseStreakRecord(rawStreak);
+    const prevParsed = rawBest
+      ? (JSON.parse(rawBest) as Partial<UserDailyProgress>)
+      : null;
+
+    const prevAttempts =
+      prevParsed &&
+      typeof prevParsed.attemptsCount === 'number' &&
+      Number.isFinite(prevParsed.attemptsCount)
+        ? Math.max(0, Math.trunc(prevParsed.attemptsCount))
+        : 0;
+    const prevCatches =
+      prevParsed &&
+      typeof prevParsed.catchesCount === 'number' &&
+      Number.isFinite(prevParsed.catchesCount)
+        ? Math.max(0, Math.trunc(prevParsed.catchesCount))
+        : 0;
+    const prevEscaped = Boolean(prevParsed?.escaped);
+    const prevBestSteps =
+      prevParsed &&
+      typeof prevParsed.bestSteps === 'number' &&
+      Number.isFinite(prevParsed.bestSteps)
+        ? Math.trunc(prevParsed.bestSteps)
+        : null;
+    const prevRank =
+      prevParsed &&
+      typeof prevParsed.rank === 'number' &&
+      Number.isFinite(prevParsed.rank)
+        ? Math.trunc(prevParsed.rank)
+        : null;
+    const attemptHistory = sanitizeAttemptHistory(prevParsed?.attemptHistory);
+    const catchTiles = sanitizeCatchTiles(prevParsed?.catchTiles);
+
+    const attemptsCount = prevAttempts + 1;
+    let catchesCount = prevCatches;
+    let escaped = prevEscaped;
+    let bestSteps = prevBestSteps;
+    let rank = prevRank;
+    let streak = computeActiveStreak(storedStreak, dayKey, yesterdayKey);
+    let flairUpdated: boolean | undefined;
+
+    if (result.escaped) {
+      escaped = true;
+      attemptHistory.push('escaped');
+
+      const isNewOrImprovedBest =
+        bestSteps === null || result.stepsUsed < bestSteps;
+      if (isNewOrImprovedBest) {
+        bestSteps = result.stepsUsed;
+        const compositeScore = encodeLeaderboardScore(result.stepsUsed, nowMs);
+        await redis.zAdd(lbKey(dayKey), {
+          member: username,
+          score: compositeScore,
+        });
+      }
+
+      const nextStreak = computeNextEscapeStreak(
+        storedStreak,
+        dayKey,
+        yesterdayKey,
+      );
+      streak = nextStreak.count;
+      await redis.set(streakKey(username), JSON.stringify(nextStreak));
+
+      if (bestSteps !== null) {
+        const zRank = await redis.zRank(lbKey(dayKey), username);
+        rank = await computeCompetitionRank(redis, dayKey, bestSteps, zRank);
+      }
+
+      if (subredditName && subredditName.trim().length > 0) {
+        try {
+          await reddit.setUserFlair({
+            subredditName,
+            username,
+            text: `Escaped Park #${formatParkNumber(todayLevel.parkNumber)}`,
+          });
+          flairUpdated = true;
+        } catch {
+          flairUpdated = false;
+        }
+      } else {
+        flairUpdated = false;
+      }
+    } else {
+      catchesCount += 1;
+      attemptHistory.push('caught');
+
+      if (result.caught && result.caught.reason !== 'out_of_steps') {
+        const caughtCoord = result.caught.tile;
+        await redis.hIncrBy(heatKey(dayKey), toCoordKey(caughtCoord), 1);
+        if (!catchTiles.some((existing) => coordsEqual(existing, caughtCoord))) {
+          catchTiles.push(caughtCoord);
+        }
+      }
+
+      if (escaped && bestSteps !== null) {
+        const zRank = await redis.zRank(lbKey(dayKey), username);
+        rank = await computeCompetitionRank(redis, dayKey, bestSteps, zRank);
+      }
+    }
+
+    const updatedProgress: UserDailyProgress = {
+      hasPlayedToday: true,
+      attemptsCount,
+      catchesCount,
+      escaped,
+      bestSteps,
+      rank,
+      streak,
+      attemptHistory,
+      catchTiles,
+    };
+
+    await redis.set(bestKey(dayKey, username), JSON.stringify(updatedProgress));
+
+    return {
+      userProgress: updatedProgress,
+      ...(flairUpdated !== undefined ? { flairUpdated } : {}),
+    };
+  } catch {
+    return {
+      userProgress: synthesizeEphemeralProgress(result),
+      ...(result.escaped ? { flairUpdated: false } : {}),
+    };
+  }
+}

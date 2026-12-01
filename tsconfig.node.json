@@ -7,6 +7,7 @@
     "outDir": "./dist/types/node",
     "tsBuildInfoFile": "./dist/types/node/tsconfig.tsbuildinfo"
   },
-  "include": ["vite.config.ts", "vitest.config.ts"],
-  "exclude": []
+  "include": ["vite.config.ts", "vitest.config.ts", "scripts/**/*.ts"],
+  "exclude": [],
+  "references": [{ "path": "./tsconfig.shared.json" }]
 }
