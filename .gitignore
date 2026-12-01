@@ -9,3 +9,10 @@ coverage/
 .devvit/
 logs/
 *.log
+.agent-team/
+AGENTS.md
+BRANDGUIDELINE.md
+CHECKLIST.md
+HANDOFF.md
+QA-AUDIT.md
+change-report.md
