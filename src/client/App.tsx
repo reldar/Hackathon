@@ -1,18 +1,27 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { formatParkParHeader, formatStreakLabel, MICROCOPY } from '../brand/copy';
-import { weekdayMoods } from '../brand/tokens';
 import { LEVELS } from '../shared/levels';
 import {
   formatParkNumber,
   type DailyStateResponse,
   type LevelDefinition,
 } from '../shared/types';
-import { HowToPlayModal } from './components/HowToPlayModal';
+import { soundEngine } from './audio/synth';
+import { useFrameTheme } from './brand/theme';
 import { ArrowLeft, FootprintTrailIcon, Info, Volume2, VolumeX } from './components/Icons';
 import { Toast } from './components/Toast';
-import { ArchiveScreen } from './screens/ArchiveScreen';
-import { PlayScreen } from './screens/PlayScreen';
 import { StartScreen } from './screens/StartScreen';
+
+const loadPlayScreen = () =>
+  import('./screens/PlayScreen').then((m) => ({ default: m.PlayScreen }));
+const loadArchiveScreen = () =>
+  import('./screens/ArchiveScreen').then((m) => ({ default: m.ArchiveScreen }));
+const loadHowToPlayModal = () =>
+  import('./components/HowToPlayModal').then((m) => ({ default: m.HowToPlayModal }));
+
+const PlayScreen = lazy(loadPlayScreen);
+const ArchiveScreen = lazy(loadArchiveScreen);
+const HowToPlayModal = lazy(loadHowToPlayModal);
 
 type Screen = 'start' | 'archive' | 'play';
 
@@ -299,6 +308,15 @@ const SHELL_CSS = `
     gap: var(--dd-space-2);
   }
 
+  /* BG §11.4, N1: tighten outer play frame on short phones (375×667) while keeping 8 px safe edge & >= 44 px tap targets. */
+  @media (max-height: 720px) {
+    .dd-shell[data-mode='play'] {
+      padding-top: max(var(--dd-space-2), env(safe-area-inset-top));
+      padding-bottom: max(var(--dd-space-2), env(safe-area-inset-bottom));
+      gap: var(--dd-space-1);
+    }
+  }
+
   .dd-social-proof {
     margin: 0;
     color: var(--dd-text-muted);
@@ -337,12 +355,9 @@ export function App() {
   const [dailyState, setDailyState] = useState<DailyStateResponse | null>(null);
   const [screen, setScreen] = useState<Screen>('start');
   const [practice, setPractice] = useState<DailyStateResponse | null>(null);
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState<boolean>(() => soundEngine.isMuted());
   const [infoOpen, setInfoOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [systemDark] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches === true,
-  );
   const dismissToast = useCallback(() => setToast(null), []);
 
   useEffect(() => {
@@ -369,8 +384,8 @@ export function App() {
 
   const daily = dailyState ?? OFFLINE_DAILY;
   const playing = practice ?? daily;
-  const weekdayIndex = daily.level.weekday;
-  const weekdayKey = weekdayMoods[weekdayIndex]?.key ?? 'tue';
+  const activeWeekday = screen === 'play' ? playing.level.weekday : daily.level.weekday;
+  const frameTheme = useFrameTheme(activeWeekday);
   const streak = dailyState?.userProgress.streak ?? 0;
   // Practice is announced by the banner under the header, keeping this to one line at 375 px.
   const headerLabel =
@@ -378,7 +393,16 @@ export function App() {
       ? formatParkParHeader(playing.level.parkNumber, playing.level.par)
       : `Park #${formatParkNumber(daily.level.parkNumber)}`;
 
+  const toggleSound = () => {
+    const nextMuted = soundEngine.toggleMute();
+    if (!nextMuted) {
+      soundEngine.unlock();
+    }
+    setMuted(nextMuted);
+  };
+
   const goBack = () => {
+    soundEngine.stopAll();
     if (screen === 'play' && practice) {
       setScreen('archive');
     } else {
@@ -390,7 +414,14 @@ export function App() {
   return (
     <>
       <style>{SHELL_CSS}</style>
-      <main className="dd-shell" data-weekday={weekdayKey} data-mode={screen === 'start' ? 'start' : 'play'}>
+      <main
+        className="dd-shell"
+        data-weekday={frameTheme.weekdayKey}
+        data-dark-frame={frameTheme.isDarkFrame ? 'true' : 'false'}
+        data-mode={screen === 'start' ? 'start' : 'play'}
+        onPointerDown={screen === 'start' ? () => { void loadPlayScreen(); } : undefined}
+        onKeyDown={screen === 'start' ? () => { void loadPlayScreen(); } : undefined}
+      >
         <header className="dd-header">
           <div className="dd-header-left">
             {screen !== 'start' && (
@@ -420,7 +451,7 @@ export function App() {
               className="dd-icon-btn"
               aria-label={muted ? 'Unmute sound' : 'Mute sound'}
               aria-pressed={!muted}
-              onClick={() => setMuted((prev) => !prev)}
+              onClick={toggleSound}
             >
               {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
             </button>
@@ -430,26 +461,40 @@ export function App() {
         {screen === 'start' && (
           <StartScreen
             {...(dailyState?.dailyPlayerCount !== undefined ? { playerCount: dailyState.dailyPlayerCount } : {})}
-            darkFrame={systemDark || weekdayIndex >= 5}
-            onStart={() => setScreen('play')}
-            onPractice={() => setScreen('archive')}
-          />
-        )}
-        {screen === 'archive' && (
-          <ArchiveScreen
-            {...(dailyState?.archiveParks ? { archiveParks: dailyState.archiveParks } : {})}
-            todayParkNumber={daily.level.parkNumber}
-            onPick={(level) => {
-              setPractice(practiceDaily(daily, level));
+            darkFrame={frameTheme.isDarkFrame}
+            moodLabel={frameTheme.moodLabel}
+            onStart={() => {
+              soundEngine.unlock();
               setScreen('play');
+            }}
+            onPractice={() => {
+              soundEngine.unlock();
+              setScreen('archive');
             }}
           />
         )}
-        {screen === 'play' && (
-          <PlayScreen key={`${playing.level.parkNumber}-${playing.isPractice}`} daily={playing} onToast={setToast} />
-        )}
+        <Suspense fallback={null}>
+          {screen === 'archive' && (
+            <ArchiveScreen
+              {...(dailyState?.archiveParks ? { archiveParks: dailyState.archiveParks } : {})}
+              todayParkNumber={daily.level.parkNumber}
+              onPick={(level) => {
+                soundEngine.unlock();
+                setPractice(practiceDaily(daily, level));
+                setScreen('play');
+              }}
+            />
+          )}
+          {screen === 'play' && (
+            <PlayScreen key={`${playing.level.parkNumber}-${playing.isPractice}`} daily={playing} onToast={setToast} />
+          )}
+        </Suspense>
       </main>
-      <HowToPlayModal open={infoOpen} onClose={() => setInfoOpen(false)} />
+      {infoOpen && (
+        <Suspense fallback={null}>
+          <HowToPlayModal open={infoOpen} onClose={() => setInfoOpen(false)} />
+        </Suspense>
+      )}
       <Toast message={toast} onDismiss={dismissToast} />
     </>
   );

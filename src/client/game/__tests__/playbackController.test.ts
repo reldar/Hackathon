@@ -1,12 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { motion } from '../../../brand/tokens';
 import { createInitialState, simulateRun } from '../../../shared/sim';
 import type { Action, LevelDefinition } from '../../../shared/types';
+import { renderBoard } from '../../renderer/boardRenderer';
 import {
   CAUGHT_SEQUENCE_MS,
   computePlaybackFrame,
+  computeRewindFrame,
+  createRewindController,
   ESCAPED_SEQUENCE_MS,
   playbackDurationMs,
+  REDUCED_FADE_MS,
+  REWIND_DURATION_MS,
 } from '../playbackController';
 
 const g = (rows: string[]) =>
@@ -76,17 +81,128 @@ describe('playbackController', () => {
     expect(computePlaybackFrame(caughtLevel, init, result, stepsMs + CAUGHT_SEQUENCE_MS, timing).done).toBe(true);
   });
 
-  it('reduced motion drops shake, confetti, hops and keeps rule info', () => {
+  it('emits 120 ms crossFade progress (0 -> 1) per step and drops shake, confetti, and hops under reducedMotion', () => {
     const rm = { stepMs: motion.stepMs, reducedMotion: true };
-    const caught = simulateRun(caughtLevel, escapePlan);
-    const init = createInitialState(caughtLevel);
-    const f = computePlaybackFrame(caughtLevel, init, caught, caught.steps.length * motion.stepMs + 60, rm);
-    expect(f.effects.shakeOffset).toBeUndefined();
-    expect(f.effects.chompBurst).toBeUndefined();
-    expect(f.effects.caughtFlashTile?.tile).toEqual(caught.caught!.tile);
     const esc = simulateRun(level, escapePlan);
-    const e = computePlaybackFrame(level, createInitialState(level), esc, esc.steps.length * motion.stepMs + 60, rm);
-    expect(e.effects.confetti).toEqual([]);
-    expect(computePlaybackFrame(level, createInitialState(level), esc, 10, rm).effects.playerHopPx).toBeUndefined();
+    const init = createInitialState(level);
+
+    // Step 1 cross-fade (0 -> 120 ms from initial state to step-1 trace)
+    const start1 = computePlaybackFrame(level, init, esc, 0, rm);
+    const mid1 = computePlaybackFrame(level, init, esc, REDUCED_FADE_MS / 2, rm);
+    const endFade1 = computePlaybackFrame(level, init, esc, REDUCED_FADE_MS, rm);
+    const hold1 = computePlaybackFrame(level, init, esc, 240, rm);
+
+    expect(start1.effects.crossFade).toBeDefined();
+    expect(start1.effects.crossFade?.fromState).toEqual(init);
+    expect(start1.effects.crossFade?.progress).toBe(0);
+    expect(mid1.effects.crossFade?.progress).toBeCloseTo(0.5, 5);
+    expect(endFade1.effects.crossFade?.progress).toBe(1);
+    expect(hold1.effects.crossFade).toBeUndefined();
+    expect(start1.effects.playerHopPx).toBeUndefined();
+    expect(start1.effects.shakeOffset).toBeUndefined();
+
+    // Step 2 cross-fade starts from exact step-1 end state
+    const start2 = computePlaybackFrame(level, init, esc, motion.stepMs, rm);
+    expect(start2.effects.crossFade?.fromState.playerPos).toEqual(esc.steps[0]!.playerAfter);
+    expect(start2.effects.crossFade?.progress).toBe(0);
+
+    // Caught & Escaped outcome checks under reducedMotion
+    const caught = simulateRun(caughtLevel, escapePlan);
+    const caughtInit = createInitialState(caughtLevel);
+    const cf = computePlaybackFrame(caughtLevel, caughtInit, caught, caught.steps.length * motion.stepMs + 60, rm);
+    expect(cf.effects.shakeOffset).toBeUndefined();
+    expect(cf.effects.hatArc).toBeUndefined();
+    expect(cf.effects.caughtFlashTile).toEqual({ tile: caught.caught!.tile, alpha: 1 });
+    expect(cf.effects.chompBurst).toEqual({ tile: caught.caught!.tile, scale: 1, alpha: 1 });
+
+    const ef = computePlaybackFrame(level, init, esc, esc.steps.length * motion.stepMs + 60, rm);
+    expect(ef.effects.confetti).toEqual([]);
+
+    // Verify boardRenderer crossFade hook blends outgoing (1 -> 0) and incoming (0 -> 1) sprite alphas without shake
+    const recordedAlphas: number[] = [];
+    const translateSpy = vi.fn();
+    const mockCtx = new Proxy(
+      {
+        globalAlpha: 1,
+        translate: translateSpy,
+        measureText: () => ({ width: 16 }),
+      },
+      {
+        get(target, prop) {
+          if (prop in target) return (target as Record<string | symbol, unknown>)[prop];
+          return () => {};
+        },
+        set(target, prop, value) {
+          if (prop === 'globalAlpha') recordedAlphas.push(Number(value));
+          (target as Record<string | symbol, unknown>)[prop] = value;
+          return true;
+        },
+      },
+    ) as unknown as CanvasRenderingContext2D;
+
+    renderBoard(mockCtx, {
+      level,
+      state: mid1.state,
+      tilePx: 48,
+      isPlanning: false,
+      effects: { ...mid1.effects, shakeOffset: { x: 6, y: 0 }, confetti: [{ x: 1, y: 1, angle: 0, color: '#4CAF6A' }] },
+    });
+    expect(translateSpy).not.toHaveBeenCalledWith(6, 0);
+    expect(recordedAlphas.some((a) => Math.abs(a - 0.5) < 1e-6)).toBe(true);
+  });
+
+  it('interpolates 240 ms Rewind smoothly from fromState (0 ms) to exact step-0 positions (240 ms) and resets instantly under reducedMotion', () => {
+    const result = simulateRun(level, escapePlan);
+    const init = createInitialState(level);
+    const lastTrace = result.steps[result.steps.length - 1]!;
+    const fromState = {
+      step: lastTrace.step,
+      playerPos: lastTrace.playerAfter,
+      playerFacing: lastTrace.playerFacing,
+      hasBackpack: lastTrace.hasBackpack,
+      isHidden: lastTrace.isHidden,
+      dinos: lastTrace.dinosAfter,
+    };
+
+    // 0 ms -> exact fromState positions
+    const f0 = computeRewindFrame(init, fromState, 0, false);
+    expect(f0.phase).toBe('rewind');
+    expect(f0.done).toBe(false);
+    expect(f0.effects.playerRenderPos).toEqual(fromState.playerPos);
+    expect(f0.effects.dinoRenderPosById?.['rex-1']).toEqual(fromState.dinos[0]!.pos);
+
+    // Midpoint (120 ms) -> strictly between fromState and initial
+    const fMid = computeRewindFrame(init, fromState, REWIND_DURATION_MS / 2, false);
+    expect(fMid.phase).toBe('rewind');
+    expect(fMid.done).toBe(false);
+    expect(fMid.effects.playerRenderPos!.x).toBeGreaterThan(init.playerPos.x);
+    expect(fMid.effects.playerRenderPos!.x).toBeLessThan(fromState.playerPos.x);
+
+    // 240 ms -> exact step-0 positions and done === true
+    const fEnd = computeRewindFrame(init, fromState, REWIND_DURATION_MS, false);
+    expect(fEnd.phase).toBe('done');
+    expect(fEnd.done).toBe(true);
+    expect(fEnd.state).toBe(init);
+    expect(fEnd.effects.playerRenderPos).toEqual(init.playerPos);
+    expect(fEnd.effects.dinoRenderPosById?.['rex-1']).toEqual(init.dinos[0]!.pos);
+
+    // Reduced motion -> instant 0 ms reset to exact step-0 positions
+    const frames: ReturnType<typeof computeRewindFrame>[] = [];
+    let finished = false;
+    createRewindController({
+      initial: init,
+      fromState,
+      reducedMotion: true,
+      onFrame: (f) => frames.push(f),
+      onDone: () => {
+        finished = true;
+      },
+    });
+    expect(finished).toBe(true);
+    expect(frames).toHaveLength(1);
+    expect(frames[0]!.done).toBe(true);
+    expect(frames[0]!.state).toBe(init);
+    expect(frames[0]!.effects.playerRenderPos).toEqual(init.playerPos);
+    expect(frames[0]!.effects.dinoRenderPosById?.['rex-1']).toEqual(init.dinos[0]!.pos);
   });
 });

@@ -17,7 +17,12 @@ import {
   type ShareCommentResponse,
   type SubmitRunResponse,
 } from '../../shared/types';
-import { FORBIDDEN_RUN_KEYS, createApp } from '../app';
+import {
+  FORBIDDEN_RUN_KEYS,
+  MAX_ATTEMPT_HISTORY,
+  RUN_RATE_LIMIT_MAX_PER_MINUTE,
+  createApp,
+} from '../app';
 import {
   DEFAULT_LEVELS,
   STARTER_PARK,
@@ -72,6 +77,19 @@ class InMemoryRedis implements RedisLike {
     this.writeOpsCount += 1;
     this.strings.set(key, value);
     return 'OK';
+  }
+
+  async incrBy(key: string, value: number): Promise<number> {
+    this.guard();
+    this.writeOpsCount += 1;
+    const prev = Number(this.strings.get(key) ?? '0');
+    const next = (Number.isFinite(prev) ? Math.trunc(prev) : 0) + value;
+    this.strings.set(key, String(next));
+    return next;
+  }
+
+  async expire(_key: string, _seconds: number): Promise<void> {
+    this.guard();
   }
 
   async zAdd(key: string, ...members: ZMemberEntry[]): Promise<number> {
@@ -986,5 +1004,74 @@ describe('Graceful Redis & Reddit error handling + internal Devvit endpoints (N6
       method: 'POST',
     });
     expect(menuFailRes.status).toBe(400);
+  });
+});
+
+describe('Server security hardening: attemptHistory cap & /api/run rate limiting (H7, N5, N6)', () => {
+  it('caps stored attemptHistory at MAX_ATTEMPT_HISTORY (50) while keeping exact attemptsCount and catchesCount', async () => {
+    const harness = createHarness('2026-11-30T10:00:00.000Z');
+    const { app, redis, reddit } = harness;
+    reddit.currentUsername = 'ranger_grinder';
+
+    // Submit 55 caught runs spaced 3 s apart (well below the 30/min rate limit)
+    for (let i = 0; i < 55; i += 1) {
+      harness.advanceMs(3_000);
+      const res = await postJson(app, '/api/run', { moves: PARK_1_CAUGHT_MOVES });
+      expect(res.status).toBe(200);
+    }
+
+    // Escape on attempt 56
+    harness.advanceMs(3_000);
+    const escapeRes = await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
+    expect(escapeRes.status).toBe(200);
+    const escapeJson = (await escapeRes.json()) as SubmitRunResponse;
+
+    expect(escapeJson.userProgress.attemptsCount).toBe(56);
+    expect(escapeJson.userProgress.catchesCount).toBe(55);
+    expect(escapeJson.userProgress.escaped).toBe(true);
+    expect(escapeJson.userProgress.attemptHistory).toHaveLength(MAX_ATTEMPT_HISTORY);
+    expect(escapeJson.userProgress.attemptHistory[MAX_ATTEMPT_HISTORY - 1]).toBe('escaped');
+
+    const storedRaw = await redis.get(bestKey('2026-11-30', 'ranger_grinder'));
+    expect(storedRaw).toBeDefined();
+    const storedParsed = JSON.parse(storedRaw!) as SubmitRunResponse['userProgress'];
+    expect(storedParsed.attemptHistory).toHaveLength(MAX_ATTEMPT_HISTORY);
+  });
+
+  it('enforces 30 runs/min per-user rate limit with 429 RATE_LIMITED, isolates users, resets next minute, and fails open on Redis error', async () => {
+    const harness = createHarness('2026-11-30T11:00:10.000Z');
+    const { app, redis, reddit } = harness;
+    reddit.currentUsername = 'ranger_rapid';
+
+    for (let i = 0; i < RUN_RATE_LIMIT_MAX_PER_MINUTE; i += 1) {
+      const okRes = await postJson(app, '/api/run', { moves: PARK_1_CAUGHT_MOVES });
+      expect(okRes.status).toBe(200);
+    }
+
+    // 31st run in the same UTC minute -> 429 RATE_LIMITED with Retry-After and calm ranger copy
+    const limitedRes = await postJson(app, '/api/run', { moves: PARK_1_CAUGHT_MOVES });
+    expect(limitedRes.status).toBe(429);
+    expect(Number(limitedRes.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
+    const limitedBody = (await limitedRes.json()) as ApiErrorResponse;
+    expect(limitedBody.status).toBe('error');
+    expect(limitedBody.code).toBe('RATE_LIMITED');
+    expect(limitedBody.message).toContain('ranger');
+
+    // Another user in the same minute is NOT blocked
+    reddit.currentUsername = 'ranger_calm';
+    const otherUserRes = await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
+    expect(otherUserRes.status).toBe(200);
+
+    // If Redis fails while rate-limited user retries, fail-open allows gameplay to continue (200)
+    reddit.currentUsername = 'ranger_rapid';
+    redis.shouldFail = true;
+    const failOpenRes = await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
+    expect(failOpenRes.status).toBe(200);
+    redis.shouldFail = false;
+
+    // Advancing into the next minute window resets the user's quota cleanly
+    harness.advanceMs(60_000);
+    const nextWindowRes = await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
+    expect(nextWindowRes.status).toBe(200);
   });
 });

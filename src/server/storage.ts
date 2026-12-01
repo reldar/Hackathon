@@ -40,6 +40,8 @@ export interface ZMemberEntry {
 export interface RedisLike {
   get(key: string): Promise<string | undefined>;
   set(key: string, value: string): Promise<unknown>;
+  incrBy?(key: string, value: number): Promise<number>;
+  expire?(key: string, seconds: number): Promise<void>;
   zAdd(key: string, ...members: ZMemberEntry[]): Promise<number>;
   zRange(
     key: string,
@@ -84,6 +86,13 @@ export interface StreakRecord {
 }
 
 export const SCORE_TIMESTAMP_DIVISOR = 1e15 as const;
+
+/** Bounded per-user daily attempt history stored in Redis (`best:{day}:{user}`). */
+export const MAX_ATTEMPT_HISTORY = 50 as const;
+
+/** Per-user `POST /api/run` rate-limit ceiling and window (fail-open on Redis error). */
+export const RUN_RATE_LIMIT_MAX_PER_MINUTE = 30 as const;
+export const RUN_RATE_LIMIT_WINDOW_SECONDS = 60 as const;
 
 export const EMPTY_PROGRESS: UserDailyProgress = {
   hasPlayedToday: false,
@@ -294,10 +303,79 @@ export async function safeGetSnoovatar(
 
 function sanitizeAttemptHistory(raw: unknown): AttemptHistoryEntry[] {
   if (!Array.isArray(raw)) return [];
-  return raw.filter(
+  const valid = raw.filter(
     (item): item is AttemptHistoryEntry =>
       item === 'caught' || item === 'escaped',
   );
+  return valid.length > MAX_ATTEMPT_HISTORY
+    ? valid.slice(-MAX_ATTEMPT_HISTORY)
+    : valid;
+}
+
+export interface RunRateLimitResult {
+  readonly allowed: boolean;
+  readonly count: number;
+  readonly limit: number;
+  readonly retryAfterSeconds: number;
+}
+
+/**
+ * Lightweight per-user per-minute rate limit for `POST /api/run`.
+ * Uses Devvit Redis `incrBy` + `expire` when available (with `get`+`set` fallback)
+ * and fails OPEN if Redis errors so outages never block gameplay (N6).
+ */
+export async function checkRunRateLimit(
+  redis: RedisLike,
+  username: string | null,
+  nowMs: number,
+): Promise<RunRateLimitResult> {
+  const windowMs = RUN_RATE_LIMIT_WINDOW_SECONDS * 1000;
+  const cleanNow = Math.max(0, Math.trunc(nowMs));
+  const bucket = Math.floor(cleanNow / windowMs);
+  const userScope = username && username.trim().length > 0 ? username : 'anon';
+  const key = `ratelimit:run:${userScope}:${bucket}`;
+  const retryAfterSeconds = Math.max(
+    1,
+    Math.ceil(((bucket + 1) * windowMs - cleanNow) / 1000),
+  );
+
+  try {
+    let count: number;
+    if (typeof redis.incrBy === 'function') {
+      count = await redis.incrBy(key, 1);
+      if (count === 1 && typeof redis.expire === 'function') {
+        await redis.expire(key, RUN_RATE_LIMIT_WINDOW_SECONDS * 2);
+      }
+    } else {
+      const raw = await redis.get(key);
+      const prev = raw !== undefined ? Number(raw) : 0;
+      count = (Number.isFinite(prev) && prev > 0 ? Math.trunc(prev) : 0) + 1;
+      await redis.set(key, String(count));
+    }
+
+    if (count > RUN_RATE_LIMIT_MAX_PER_MINUTE) {
+      return {
+        allowed: false,
+        count,
+        limit: RUN_RATE_LIMIT_MAX_PER_MINUTE,
+        retryAfterSeconds,
+      };
+    }
+
+    return {
+      allowed: true,
+      count,
+      limit: RUN_RATE_LIMIT_MAX_PER_MINUTE,
+      retryAfterSeconds: 0,
+    };
+  } catch {
+    return {
+      allowed: true,
+      count: 0,
+      limit: RUN_RATE_LIMIT_MAX_PER_MINUTE,
+      retryAfterSeconds: 0,
+    };
+  }
 }
 
 function sanitizeCatchTiles(raw: unknown): Coord[] {
@@ -562,6 +640,11 @@ export async function recordDailyRunInRedis(
       }
     }
 
+    const cappedAttemptHistory =
+      attemptHistory.length > MAX_ATTEMPT_HISTORY
+        ? attemptHistory.slice(-MAX_ATTEMPT_HISTORY)
+        : attemptHistory;
+
     const updatedProgress: UserDailyProgress = {
       hasPlayedToday: true,
       attemptsCount,
@@ -570,7 +653,7 @@ export async function recordDailyRunInRedis(
       bestSteps,
       rank,
       streak,
-      attemptHistory,
+      attemptHistory: cappedAttemptHistory,
       catchTiles,
     };
 

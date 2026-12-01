@@ -24,13 +24,21 @@ import type {
   LeafConfettiParticle,
 } from '../renderer/boardRenderer';
 
-export type PlaybackPhase = 'player' | 'twig' | 'dinos' | 'check' | 'caught' | 'escaped' | 'done';
+export type PlaybackPhase =
+  | 'player'
+  | 'twig'
+  | 'dinos'
+  | 'check'
+  | 'caught'
+  | 'escaped'
+  | 'rewind'
+  | 'done';
 
 export interface PlaybackFrame {
   readonly state: SimulationState;
   readonly effects: BoardRenderEffects;
   readonly phase: PlaybackPhase;
-  /** 1-based step currently animating (0 before the first step). */
+  /** 1-based step currently animating (0 before the first step or during rewind). */
   readonly step: number;
   readonly done: boolean;
 }
@@ -44,8 +52,12 @@ export interface PlaybackTiming {
 export const CAUGHT_SEQUENCE_MS = 900;
 /** Escaped sequence: helicopter drop-in, board, lift-off, leaf confetti. */
 export const ESCAPED_SEQUENCE_MS = 1400;
+/** Reduced motion: per-step position cross-fade window (BG §12.4). */
+export const REDUCED_FADE_MS = 120;
 /** Reduced motion: outcome is shown as a single 120 ms cross-fade step (BG §12.4). */
 export const REDUCED_OUTCOME_MS = 120;
+/** Rewind slide-back duration from current/final board positions to step 0 (BG §12.3). */
+export const REWIND_DURATION_MS = 240;
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -128,11 +140,23 @@ export function computePlaybackFrame(
     const [, dinosEnd] = motion.phases.dinos;
 
     if (reducedMotion) {
-      // shortcut: no 120 ms canvas cross-fade, steps snap per phase; add a fade layer if judges notice.
-      const dinos = local < scale(dinosEnd) ? trace.dinosBefore : trace.dinosAfter;
+      const prevTrace = index > 0 ? steps[index - 1]! : null;
+      const fromState = prevTrace
+        ? stateAt(prevTrace, prevTrace.dinosAfter, prevTrace.playerAfter)
+        : initial;
+      const toState = stateAt(trace, trace.dinosAfter, trace.playerAfter);
+      const localMs = elapsedMs - index * stepMs;
+      const fadeMs = Math.min(REDUCED_FADE_MS, stepMs);
+      const isFading = fadeMs > 0 && localMs <= fadeMs;
+      const fadeProgress = fadeMs > 0 ? clamp01(localMs / fadeMs) : 1;
+
       return {
-        state: stateAt(trace, dinos, trace.playerAfter),
-        effects: { ...reduced, alertDinoIds: trace.alertedDinoIds },
+        state: toState,
+        effects: {
+          ...reduced,
+          alertDinoIds: trace.alertedDinoIds,
+          ...(isFading ? { crossFade: { fromState, progress: fadeProgress } } : {}),
+        },
         phase: local < scale(dinosEnd) ? 'player' : 'check',
         step: trace.step,
         done: false,
@@ -247,6 +271,7 @@ export function computePlaybackFrame(
         playerVisualState: 'caught',
         catchingDinoId: dinoId,
         caughtFlashTile: { tile: caught.tile, alpha: 1 },
+        chompBurst: { tile: caught.tile, scale: 1, alpha: 1 },
       },
       phase: done ? 'done' : 'caught',
       step: last.step,
@@ -277,6 +302,113 @@ export function computePlaybackFrame(
     phase: done ? 'done' : 'caught',
     step: last.step,
     done,
+  };
+}
+
+/**
+ * Pure interpolation frame sliding ranger and dinosaur sprites smoothly back
+ * from `fromState` to step-0 `initial` positions over `REWIND_DURATION_MS` (240 ms),
+ * or resetting in 0 ms when `reducedMotion` is true (BG §12.3, §12.4).
+ */
+export function computeRewindFrame(
+  initial: SimulationState,
+  fromState: SimulationState,
+  elapsedMs: number,
+  reducedMotion: boolean,
+): PlaybackFrame {
+  if (reducedMotion || elapsedMs >= REWIND_DURATION_MS) {
+    const exactDinos = Object.fromEntries(
+      initial.dinos.map((d) => [d.id, { x: d.pos.x, y: d.pos.y }]),
+    );
+    return {
+      state: initial,
+      effects: {
+        reducedMotion,
+        playerRenderPos: { x: initial.playerPos.x, y: initial.playerPos.y },
+        dinoRenderPosById: exactDinos,
+      },
+      phase: 'done',
+      step: 0,
+      done: true,
+    };
+  }
+
+  const t = easeOut(clamp01(Math.max(0, elapsedMs) / REWIND_DURATION_MS));
+  const fromDinoById = new Map(fromState.dinos.map((d) => [d.id, d]));
+  const dinoRenderPosById = Object.fromEntries(
+    initial.dinos.map((d, idx) => {
+      const fromDino = fromDinoById.get(d.id) ?? fromState.dinos[idx] ?? d;
+      return [d.id, lerpCoord(fromDino.pos, d.pos, t)];
+    }),
+  );
+
+  return {
+    state: initial,
+    effects: {
+      reducedMotion: false,
+      playerRenderPos: lerpCoord(fromState.playerPos, initial.playerPos, t),
+      dinoRenderPosById,
+    },
+    phase: 'rewind',
+    step: 0,
+    done: false,
+  };
+}
+
+export interface RewindControllerOptions {
+  readonly initial: SimulationState;
+  readonly fromState: SimulationState;
+  readonly reducedMotion: boolean;
+  readonly onFrame: (frame: PlaybackFrame) => void;
+  readonly onDone: () => void;
+}
+
+export interface RewindController {
+  stop(): void;
+}
+
+/** rAF driver for the 240 ms Rewind slide-back (instant 0 ms under reduced motion). */
+export function createRewindController(opts: RewindControllerOptions): RewindController {
+  let rafId = 0;
+  let stopped = false;
+  let elapsed = 0;
+  let lastNow: number | null = null;
+
+  const emit = (): boolean => {
+    const frame = computeRewindFrame(opts.initial, opts.fromState, elapsed, opts.reducedMotion);
+    opts.onFrame(frame);
+    if (frame.done) {
+      stopped = true;
+      opts.onDone();
+    }
+    return frame.done;
+  };
+
+  if (opts.reducedMotion) {
+    emit();
+    return {
+      stop() {
+        stopped = true;
+      },
+    };
+  }
+
+  if (!emit()) {
+    const tick = (now: number) => {
+      if (stopped) return;
+      if (lastNow !== null) elapsed += now - lastNow;
+      lastNow = now;
+      if (!emit()) rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+  }
+
+  return {
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      cancelAnimationFrame(rafId);
+    },
   };
 }
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatStepPreviewLabel, MICROCOPY } from '../../brand/copy';
+import { motion } from '../../brand/tokens';
 import { createInitialState, getPreviewState, getTileAt, isLegalMove, simulateRun, stepCoord } from '../../shared/sim';
 import {
   isDirection,
@@ -12,13 +13,20 @@ import {
   type SubmitRunResponse,
   type UserDailyProgress,
 } from '../../shared/types';
+import { soundEngine } from '../audio/synth';
 import { ActionPad } from '../components/ActionPad';
 import { HeatmapLegend } from '../components/HeatmapLegend';
 import { BiteMarkIcon } from '../components/Icons';
 import { LeaderboardSheet } from '../components/LeaderboardSheet';
 import { ResultSheet } from '../components/ResultSheet';
 import { Timeline } from '../components/Timeline';
-import { createPlaybackController, type PlaybackController, type PlaybackFrame } from '../game/playbackController';
+import {
+  createPlaybackController,
+  createRewindController,
+  type PlaybackController,
+  type PlaybackFrame,
+  type RewindController,
+} from '../game/playbackController';
 import { BoardCanvas } from '../renderer/BoardCanvas';
 
 export interface PlayScreenProps {
@@ -39,6 +47,13 @@ const PLAY_CSS = `
     display: flex; align-items: center; justify-content: center; gap: var(--dd-space-2); flex-wrap: wrap; }
   .dd-heat-toggle { display: inline-flex; align-items: center; gap: var(--dd-space-1); }
   .dd-play-controls { width: 100%; display: flex; flex-direction: column; gap: var(--dd-space-2); }
+  /* BG §11.4, N1: tighten non-tap gaps on 375×667 so selected-slot / heatmap / practice rows never overflow <= 667 px. */
+  @media (max-height: 720px) {
+    .dd-play { gap: var(--dd-space-1); }
+    .dd-play-line { row-gap: 2px; column-gap: var(--dd-space-2); }
+    .dd-play-controls { gap: 6px; }
+    .dd-play .dd-timeline { gap: var(--dd-space-1); }
+  }
 `;
 
 function readReducedMotion(): boolean {
@@ -70,7 +85,7 @@ export function PlayScreen({ daily, onToast }: PlayScreenProps) {
   const [result, setResult] = useState<SimulationResult | null>(null);
   const [progress, setProgress] = useState<UserDailyProgress | null>(daily.userProgress ?? null);
   const [attempts, setAttempts] = useState(daily.userProgress?.attemptsCount ?? 0);
-  const [hintVisible, setHintVisible] = useState(true);
+  const [hintVisible, setHintVisible] = useState(daily.userProgress?.hasPlayedToday !== true);
   const [message, setMessage] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState<Action | null>(null);
   const [fast, setFast] = useState(false);
@@ -78,9 +93,36 @@ export function PlayScreen({ daily, onToast }: PlayScreenProps) {
   const [showHeatmap, setShowHeatmap] = useState(false);
   const [hasRun, setHasRun] = useState(daily.userProgress?.hasPlayedToday === true);
   const [lbOpen, setLbOpen] = useState(false);
+  const [rewindCaughtAt, setRewindCaughtAt] = useState<number | null>(null);
   const controllerRef = useRef<PlaybackController | null>(null);
+  const rewindRef = useRef<RewindController | null>(null);
+  const frameRef = useRef<PlaybackFrame | null>(null);
+  const resultRef = useRef<SimulationResult | null>(null);
+  const fastRef = useRef(false);
+  const skippingRef = useRef(false);
 
-  useEffect(() => () => controllerRef.current?.stop(), []);
+  frameRef.current = frame;
+  resultRef.current = result;
+
+  useEffect(() => () => {
+    controllerRef.current?.stop();
+    rewindRef.current?.stop();
+    soundEngine.stopAll();
+  }, []);
+
+  const cancelRewind = useCallback(() => {
+    if (rewindRef.current) {
+      rewindRef.current.stop();
+      rewindRef.current = null;
+      setFrame(null);
+      setRewindCaughtAt(null);
+    }
+  }, []);
+
+  const selectSlot = useCallback((index: number | null) => {
+    cancelRewind();
+    setSelected(index);
+  }, [cancelRewind]);
 
   const previewState = useMemo(
     () => (phase === 'plan' && selected !== null ? getPreviewState(level, plan, selected + 1) : null),
@@ -90,38 +132,49 @@ export function PlayScreen({ daily, onToast }: PlayScreenProps) {
   const addAction = useCallback(
     (action: Action) => {
       if (phase !== 'plan') return;
+      cancelRewind();
+      soundEngine.unlock();
       setHintVisible(false);
       const index = selected ?? plan.length;
       if (selected === null && plan.length >= MAX_STEPS) {
+        soundEngine.playBlocked();
         setMessage(MICROCOPY.timelineFull);
         return;
       }
       const from = getPreviewState(level, plan, index).playerPos;
       if (isDirection(action) && !isLegalMove(level, from, action)) {
+        soundEngine.playBlocked();
         setShakeKey(action);
         window.setTimeout(() => setShakeKey(null), 120);
         setMessage(isInBounds(stepCoord(from, action)) ? MICROCOPY.rockBlocked : MICROCOPY.fenceBlocked);
         return;
       }
+      soundEngine.playAddStep(index + 1);
       // Hide off a fern is still a legal "stand still" step; just tell the ranger.
       setMessage(action === 'HIDE' && getTileAt(level.grid, from) !== 'fern' ? MICROCOPY.hideOffFernTooltip : null);
       setPlan((p) => (selected === null ? [...p, action] : p.map((a, i) => (i === index ? action : a))));
     },
-    [phase, selected, plan, level],
+    [phase, selected, plan, level, cancelRewind],
   );
 
   const removeStep = useCallback(() => {
     if (phase !== 'plan' || plan.length === 0) return;
+    cancelRewind();
+    soundEngine.unlock();
     const index = selected ?? plan.length - 1;
+    soundEngine.playRemoveStep(index + 1);
     const next = plan.filter((_, i) => i !== index);
     setPlan(next);
     setSelected(selected === null || next.length === 0 ? null : Math.min(selected, next.length - 1));
     setMessage(null);
-  }, [phase, plan, selected]);
+  }, [phase, plan, selected, cancelRewind]);
 
   const run = useCallback(() => {
     if (phase !== 'plan') return;
+    cancelRewind();
+    soundEngine.unlock();
     if (plan.length === 0) {
+      soundEngine.playBlocked();
       setMessage(MICROCOPY.emptyPlan);
       return;
     }
@@ -133,28 +186,42 @@ export function PlayScreen({ daily, onToast }: PlayScreenProps) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ moves: plan, parkNumber: level.parkNumber, isPractice }),
     })
-      .then(async (r) => (r.ok ? ((await r.json()) as SubmitRunResponse) : null))
-      .catch(() => null);
+      .then(async (r): Promise<{ ok: true; data: SubmitRunResponse } | { ok: false; message?: string }> => {
+        if (r.ok) return { ok: true, data: (await r.json()) as SubmitRunResponse };
+        const err = (await r.json().catch(() => null)) as { message?: string } | null;
+        return { ok: false, ...(err?.message ? { message: err.message } : {}) };
+      })
+      .catch((): { ok: false; message?: string } => ({ ok: false }));
 
     setSelected(null);
     setMessage(null);
     setHintVisible(false);
     setShowHeatmap(false);
     setFast(false);
+    fastRef.current = false;
+    skippingRef.current = false;
     setResult(local);
     setPhase('run');
+    soundEngine.playRunStart();
     controllerRef.current = createPlaybackController({
       level,
       initial,
       result: local,
       reducedMotion: readReducedMotion(),
       onFrame: setFrame,
+      onStep: (trace) => {
+        if (!skippingRef.current) {
+          soundEngine.playStepTrace(trace, fastRef.current ? motion.stepFastMs : motion.stepMs);
+        }
+      },
       onDone: () => {
-        void submitted.then((data) => {
-          if (data) {
-            setProgress(data.userProgress);
+        skippingRef.current = false;
+        soundEngine.playOutcome(local, level.par);
+        void submitted.then((outcome) => {
+          if (outcome.ok) {
+            setProgress(outcome.data.userProgress);
           } else if (!isPractice) {
-            onToast(MICROCOPY.leaderboardOfflineToast);
+            onToast(outcome.message ?? MICROCOPY.leaderboardOfflineToast);
           }
           setAttempts((n) => n + 1);
           setHasRun(true);
@@ -162,19 +229,71 @@ export function PlayScreen({ daily, onToast }: PlayScreenProps) {
         });
       },
     });
-  }, [phase, plan, level, initial, isPractice, onToast]);
+  }, [phase, plan, level, initial, isPractice, onToast, cancelRewind]);
 
   const rewind = useCallback(() => {
     controllerRef.current?.stop();
+    controllerRef.current = null;
+    rewindRef.current?.stop();
+    rewindRef.current = null;
+    soundEngine.stopAll();
+    fastRef.current = false;
+    skippingRef.current = false;
+
+    const prevFrame = frameRef.current;
+    const prevResult = resultRef.current;
+    const fromState =
+      prevFrame?.state ??
+      (prevResult
+        ? {
+            step: prevResult.stepsUsed,
+            playerPos: prevResult.playerPos,
+            playerFacing: prevResult.playerFacing,
+            hasBackpack: prevResult.hasBackpack,
+            isHidden: false,
+            dinos: prevResult.dinos,
+          }
+        : null);
+
+    const flashCaughtSlot =
+      prevResult && !prevResult.escaped && prevResult.caught?.reason !== 'out_of_steps'
+        ? prevResult.stepsUsed - 1
+        : null;
+
     setPhase('plan');
-    setFrame(null);
     setResult(null);
-  }, []);
+
+    const reducedMotion = readReducedMotion();
+    if (!fromState || reducedMotion) {
+      setFrame(null);
+      setRewindCaughtAt(null);
+      return;
+    }
+
+    setRewindCaughtAt(flashCaughtSlot);
+    rewindRef.current = createRewindController({
+      initial,
+      fromState,
+      reducedMotion: false,
+      onFrame: setFrame,
+      onDone: () => {
+        rewindRef.current = null;
+        setFrame(null);
+        setRewindCaughtAt(null);
+      },
+    });
+  }, [initial]);
 
   const fastForward = useCallback(() => {
     if (!controllerRef.current) return;
-    if (fast) controllerRef.current.skip();
-    else controllerRef.current.setFast(true);
+    if (fast) {
+      skippingRef.current = true;
+      soundEngine.stopAll();
+      controllerRef.current.skip();
+    } else {
+      fastRef.current = true;
+      controllerRef.current.setFast(true);
+    }
     setFast(true);
   }, [fast]);
 
@@ -232,7 +351,9 @@ export function PlayScreen({ daily, onToast }: PlayScreenProps) {
       : '';
   const caughtAt = phase === 'result' && result && !result.escaped && result.caught?.reason !== 'out_of_steps'
     ? result.stepsUsed - 1
-    : null;
+    : phase === 'plan'
+      ? rewindCaughtAt
+      : null;
 
   return (
     <div className="dd-play">
@@ -277,7 +398,7 @@ export function PlayScreen({ daily, onToast }: PlayScreenProps) {
           current={phase === 'run' && frame && frame.step > 0 ? frame.step - 1 : null}
           caughtAt={caughtAt}
           disabled={phase !== 'plan'}
-          onSelect={setSelected}
+          onSelect={selectSlot}
         />
         <ActionPad
           running={phase === 'run'}

@@ -40,7 +40,11 @@ import {
   selectDailyLevel,
 } from './levels';
 import {
+  MAX_ATTEMPT_HISTORY,
+  RUN_RATE_LIMIT_MAX_PER_MINUTE,
+  RUN_RATE_LIMIT_WINDOW_SECONDS,
   assignCompetitionRanks,
+  checkRunRateLimit,
   computeCompetitionRank,
   decodeLeaderboardScore,
   recordDailyRunInRedis,
@@ -51,6 +55,12 @@ import {
   type RedisLike,
   type ServerContextLike,
 } from './storage';
+
+export {
+  MAX_ATTEMPT_HISTORY,
+  RUN_RATE_LIMIT_MAX_PER_MINUTE,
+  RUN_RATE_LIMIT_WINDOW_SECONDS,
+};
 
 export interface AppDependencies {
   readonly redis: RedisLike;
@@ -338,8 +348,28 @@ export function createApp(deps: AppDependencies): Hono {
       ? { ...targetLevel, isPractice: true }
       : todayLevel;
 
-    const result = simulateRun(levelForSim, rawBody.moves);
     const username = await safeGetUsername(deps.reddit);
+
+    if (!isPractice) {
+      const rateLimit = await checkRunRateLimit(
+        deps.redis,
+        username,
+        currentDate.getTime(),
+      );
+      if (!rateLimit.allowed) {
+        c.header('Retry-After', String(rateLimit.retryAfterSeconds));
+        return c.json<ApiErrorResponse>(
+          {
+            status: 'error',
+            code: 'RATE_LIMITED',
+            message: 'Easy there, ranger. Catch your breath and try again in a moment.',
+          },
+          429,
+        );
+      }
+    }
+
+    const result = simulateRun(levelForSim, rawBody.moves);
 
     // Practice isolation (R24): never mutate lb:{day}, heat:{day}, best:{day}:{user}, or streak:{user}.
     if (isPractice) {

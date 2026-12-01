@@ -1,0 +1,249 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" fill="none" role="img" aria-labelledby="dd-social-title">
+  <title id="dd-social-title">Dino Dash social card: logo and tagline on the left, Archive Park 001 board preview on the right with zero solution spoilers.</title>
+
+  <defs>
+    <!-- T-Rex diagonal hatch pattern (45 deg, Chomp Red, BG §9.4) -->
+    <pattern id="dd-rex-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="10" stroke="#E5383B" stroke-width="2.5" stroke-opacity="0.58" />
+    </pattern>
+    <clipPath id="dd-board-clip">
+      <rect x="646" y="67" width="496" height="496" rx="14" />
+    </clipPath>
+  </defs>
+
+  <!-- Sand 50 background -->
+  <rect width="1200" height="630" fill="#FBF6E9" />
+
+  <!-- Subtle bottom-left fern leaf accent (clear of pill and logo lockup) -->
+  <g stroke="#10291F" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="#4CAF6A">
+    <path d="M40 638 C16 610 2 580 -4 548 C24 564 36 596 40 638 Z" />
+    <path d="M40 638 C46 602 60 572 86 548 C78 586 62 618 40 638 Z" />
+    <path d="M40 638 C68 616 102 606 138 608 C108 628 74 638 40 638 Z" />
+  </g>
+
+  <!-- Left column: Primary horizontal logo lockup -->
+  <g transform="translate(64 134) scale(1.42)">
+    <g stroke="#10291F" stroke-width="2.5" stroke-linecap="round">
+      <line x1="4" y1="22" x2="19" y2="22" />
+      <line x1="8.5" y1="32" x2="19" y2="32" />
+      <line x1="13" y1="42" x2="19" y2="42" />
+    </g>
+    <g fill="#FF7A1A" stroke="#10291F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 23 32 C 23 26.5 28.5 21 35 21 C 39 21 41 25.5 41 32 C 41 38.5 39 43 35 43 C 28.5 43 23 37.5 23 32 Z" />
+      <path transform="translate(48.5 17.5) rotate(-28)" d="M -7 0 C -7 -3.5 -3 -5 1 -4.2 C 5.2 -3.4 8 -1.8 8 0 C 8 1.8 5.2 3.4 1 4.2 C -3 5 -7 3.5 -7 0 Z" />
+      <path transform="translate(52 32)" d="M -7 0 C -7 -3.5 -3 -5 1 -4.2 C 5.2 -3.4 8 -1.8 8 0 C 8 1.8 5.2 3.4 1 4.2 C -3 5 -7 3.5 -7 0 Z" />
+      <path transform="translate(48.5 46.5) rotate(28)" d="M -7 0 C -7 -3.5 -3 -5 1 -4.2 C 5.2 -3.4 8 -1.8 8 0 C 8 1.8 5.2 3.4 1 4.2 C -3 5 -7 3.5 -7 0 Z" />
+    </g>
+  </g>
+  <text
+    x="168"
+    y="207"
+    fill="#10291F"
+    font-family="'Lilita One', 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif"
+    font-size="80"
+    font-weight="400"
+    letter-spacing="0.02em"
+  >DINO DASH</text>
+
+  <!-- Primary tagline -->
+  <text
+    x="72"
+    y="292"
+    fill="#1F4D3A"
+    font-family="'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif"
+    font-size="36"
+    font-weight="800"
+  >Plan it. Run it.</text>
+  <text
+    x="72"
+    y="338"
+    fill="#1F4D3A"
+    font-family="'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif"
+    font-size="36"
+    font-weight="800"
+  >Don't get eaten.</text>
+
+  <!-- Short supporting summary -->
+  <text
+    x="72"
+    y="404"
+    fill="#10291F"
+    font-family="'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif"
+    font-size="22"
+    font-weight="600"
+  >Daily 14-step stealth puzzle.</text>
+  <text
+    x="72"
+    y="436"
+    fill="#1F4D3A"
+    font-family="'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif"
+    font-size="22"
+    font-weight="600"
+  >Grab the backpack. Reach the helipad.</text>
+
+  <!-- Archive park pill chip (Amber 400 + Canopy 900, AAA 8.18:1, hard sticker shadow) -->
+  <g transform="translate(72 470)">
+    <rect x="0" y="4" width="292" height="52" rx="26" fill="#10291F" />
+    <rect x="0" y="0" width="292" height="52" rx="26" fill="#F2B134" stroke="#10291F" stroke-width="3" />
+    <text
+      x="146"
+      y="34"
+      text-anchor="middle"
+      fill="#10291F"
+      font-family="'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif"
+      font-size="22"
+      font-weight="800"
+    >Park #001 · Archive · Par 9</text>
+  </g>
+
+  <!-- Right column: Archive Park #001 8x8 Board (62x62 tiles at origin 646, 67; NO spoilers) -->
+  <!-- Hard board sticker shadow -->
+  <rect x="646" y="75" width="496" height="496" rx="16" fill="#10291F" opacity="0.18" />
+
+  <g clip-path="url(#dd-board-clip)">
+    <!-- Base Sand 200 fill -->
+    <rect x="646" y="67" width="496" height="496" fill="#EEDFB8" />
+
+    <!-- Sand 300 checkerboard tiles (col + row odd) -->
+    <g fill="#E2CD98">
+      <!-- Row 0 -->
+      <rect x="708" y="67" width="62" height="62" /><rect x="832" y="67" width="62" height="62" /><rect x="956" y="67" width="62" height="62" /><rect x="1080" y="67" width="62" height="62" />
+      <!-- Row 1 -->
+      <rect x="646" y="129" width="62" height="62" /><rect x="770" y="129" width="62" height="62" /><rect x="894" y="129" width="62" height="62" /><rect x="1018" y="129" width="62" height="62" />
+      <!-- Row 2 -->
+      <rect x="708" y="191" width="62" height="62" /><rect x="832" y="191" width="62" height="62" /><rect x="956" y="191" width="62" height="62" /><rect x="1080" y="191" width="62" height="62" />
+      <!-- Row 3 -->
+      <rect x="646" y="253" width="62" height="62" /><rect x="770" y="253" width="62" height="62" /><rect x="894" y="253" width="62" height="62" /><rect x="1018" y="253" width="62" height="62" />
+      <!-- Row 4 -->
+      <rect x="708" y="315" width="62" height="62" /><rect x="832" y="315" width="62" height="62" /><rect x="956" y="315" width="62" height="62" /><rect x="1080" y="315" width="62" height="62" />
+      <!-- Row 5 -->
+      <rect x="646" y="377" width="62" height="62" /><rect x="770" y="377" width="62" height="62" /><rect x="894" y="377" width="62" height="62" /><rect x="1018" y="377" width="62" height="62" />
+      <!-- Row 6 -->
+      <rect x="708" y="439" width="62" height="62" /><rect x="832" y="439" width="62" height="62" /><rect x="956" y="439" width="62" height="62" /><rect x="1080" y="439" width="62" height="62" />
+      <!-- Row 7 -->
+      <rect x="646" y="501" width="62" height="62" /><rect x="770" y="501" width="62" height="62" /><rect x="894" y="501" width="62" height="62" /><rect x="1018" y="501" width="62" height="62" />
+    </g>
+
+    <!-- Tile: Fern at (1, 0) -> x=708, y=67 -->
+    <g transform="translate(708 67)" stroke="#10291F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <ellipse cx="31" cy="52" rx="22" ry="6" fill="#10291F" opacity="0.18" stroke="none" />
+      <g fill="#4CAF6A">
+        <path d="M31 50 C18 42 10 34 8 22 C18 26 26 36 31 50 Z" />
+        <path d="M31 50 C28 36 28 24 31 12 C35 24 35 36 31 50 Z" />
+        <path d="M31 50 C36 36 44 26 54 22 C52 34 44 42 31 50 Z" />
+        <path d="M31 50 C40 46 49 45 56 47 C48 53 39 54 31 50 Z" />
+        <path d="M31 50 C22 46 13 45 6 47 C14 53 23 54 31 50 Z" />
+      </g>
+      <path d="M31 46 L14 28 M31 46 L31 18 M31 46 L48 28" stroke="#A8DDB0" stroke-width="1.8" />
+    </g>
+
+    <!-- Tile: Start ring at (3, 0) -> x=832, y=67 -->
+    <g transform="translate(832 67)">
+      <circle cx="31" cy="31" r="24" stroke="#2E7D57" stroke-width="3" stroke-dasharray="6 5" fill="none" />
+    </g>
+
+    <!-- Tile: Backpack at (1, 1) -> x=708, y=129 -->
+    <g transform="translate(708 129)" stroke="#10291F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <ellipse cx="31" cy="53" rx="18" ry="5" fill="#10291F" opacity="0.18" stroke="none" />
+      <path d="M22 18 C22 10 40 10 40 18" fill="none" stroke-width="3" />
+      <rect x="14" y="17" width="34" height="34" rx="10" fill="#2F80ED" />
+      <path d="M20 23 C25 20 31 20 35 21" stroke="#FFFFFF" stroke-width="2.5" opacity="0.35" />
+      <rect x="18" y="33" width="26" height="13" rx="4" fill="#2F80ED" />
+      <rect x="27" y="30" width="8" height="7" rx="2" fill="#F2B134" stroke-width="2" />
+    </g>
+
+    <!-- Tile: Rocks at (2, 1), (5, 4), (0, 7) -->
+    <!-- Rock (2, 1) -> x=770, y=129 -->
+    <g transform="translate(770 129)" stroke="#10291F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="7" y="13" width="48" height="42" rx="14" fill="#10291F" opacity="0.18" stroke="none" />
+      <path d="M8 42 C6 24 16 10 31 10 C46 10 55 22 54 40 C54 49 46 53 31 53 C16 53 9 49 8 42 Z" fill="#7C766B" />
+      <path d="M12 46 C18 48 44 48 50 44 C51 49 45 52 31 52 C18 52 12 49 12 46 Z" fill="#545048" stroke="none" />
+      <path d="M18 22 C22 17 28 15 34 16" stroke="#FFFFFF" stroke-width="3" opacity="0.35" />
+    </g>
+    <!-- Rock (5, 4) -> x=956, y=315 -->
+    <g transform="translate(956 315)" stroke="#10291F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="7" y="13" width="48" height="42" rx="14" fill="#10291F" opacity="0.18" stroke="none" />
+      <path d="M8 42 C6 24 16 10 31 10 C46 10 55 22 54 40 C54 49 46 53 31 53 C16 53 9 49 8 42 Z" fill="#7C766B" />
+      <path d="M12 46 C18 48 44 48 50 44 C51 49 45 52 31 52 C18 52 12 49 12 46 Z" fill="#545048" stroke="none" />
+      <path d="M18 22 C22 17 28 15 34 16" stroke="#FFFFFF" stroke-width="3" opacity="0.35" />
+    </g>
+    <!-- Rock (0, 7) -> x=646, y=501 -->
+    <g transform="translate(646 501)" stroke="#10291F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="7" y="13" width="48" height="42" rx="14" fill="#10291F" opacity="0.18" stroke="none" />
+      <path d="M8 42 C6 24 16 10 31 10 C46 10 55 22 54 40 C54 49 46 53 31 53 C16 53 9 49 8 42 Z" fill="#7C766B" />
+      <path d="M12 46 C18 48 44 48 50 44 C51 49 45 52 31 52 C18 52 12 49 12 46 Z" fill="#545048" stroke="none" />
+      <path d="M18 22 C22 17 28 15 34 16" stroke="#FFFFFF" stroke-width="3" opacity="0.35" />
+    </g>
+
+    <!-- Tile: Helipad at (2, 4) -> x=770, y=315 -->
+    <g transform="translate(770 315)" stroke="#10291F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="31" cy="34" r="24" fill="#10291F" opacity="0.18" stroke="none" />
+      <circle cx="31" cy="31" r="24" fill="#FF7A1A" />
+      <circle cx="31" cy="31" r="19" stroke="#FFFFFF" stroke-width="2.5" stroke-dasharray="5 4" fill="none" />
+      <path d="M23 22 V40 M39 22 V40 M23 31 H39" stroke="#10291F" stroke-width="4" />
+    </g>
+
+    <!-- Big Rex Step-0 Vision Cone (exact sim.ts tiles for (4,2) facing R: (5,2), (6,1), (6,2), (6,3)) -->
+    <g>
+      <!-- (5,2) -> x=956, y=191 -->
+      <rect x="957.5" y="192.5" width="59" height="59" rx="5" fill="#E5383B" fill-opacity="0.22" />
+      <rect x="957.5" y="192.5" width="59" height="59" rx="5" fill="url(#dd-rex-hatch)" stroke="#E5383B" stroke-width="2.5" />
+      <!-- (6,1) -> x=1018, y=129 -->
+      <rect x="1019.5" y="130.5" width="59" height="59" rx="5" fill="#E5383B" fill-opacity="0.22" />
+      <rect x="1019.5" y="130.5" width="59" height="59" rx="5" fill="url(#dd-rex-hatch)" stroke="#E5383B" stroke-width="2.5" />
+      <!-- (6,2) -> x=1018, y=191 -->
+      <rect x="1019.5" y="192.5" width="59" height="59" rx="5" fill="#E5383B" fill-opacity="0.22" />
+      <rect x="1019.5" y="192.5" width="59" height="59" rx="5" fill="url(#dd-rex-hatch)" stroke="#E5383B" stroke-width="2.5" />
+      <!-- (6,3) -> x=1018, y=253 -->
+      <rect x="1019.5" y="254.5" width="59" height="59" rx="5" fill="#E5383B" fill-opacity="0.22" />
+      <rect x="1019.5" y="254.5" width="59" height="59" rx="5" fill="url(#dd-rex-hatch)" stroke="#E5383B" stroke-width="2.5" />
+    </g>
+
+    <!-- Big Rex Patrol Route: (1,2) to (5,2) dotted line + chevrons -->
+    <g stroke="#10291F" stroke-opacity="0.38" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <line x1="739" y1="222" x2="987" y2="222" stroke-width="3" stroke-dasharray="3 9" />
+      <path d="M796 216 L804 222 L796 228" stroke-width="2.6" />
+      <path d="M952 216 L960 222 L952 228" stroke-width="2.6" />
+    </g>
+
+    <!-- Big Rex Sprite at (4, 2) -> x=894, y=191 facing Right -->
+    <g transform="translate(894 191)" stroke="#10291F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <ellipse cx="31" cy="52" rx="22" ry="6" fill="#10291F" opacity="0.18" stroke="none" />
+      <!-- Tail -->
+      <path d="M12 36 C5 34 4 28 9 26 L18 28 Z" fill="#D9653B" />
+      <!-- Round heavy body + big head facing right -->
+      <path d="M14 46 C12 28 18 14 33 13 C46 12 55 18 56 27 C57 34 51 39 43 40 L42 47 C36 50 22 50 14 46 Z" fill="#D9653B" />
+      <!-- Belly patch -->
+      <ellipse cx="26" cy="40" rx="8" ry="6" fill="#FBF6E9" stroke="none" />
+      <!-- Top-left highlight -->
+      <path d="M21 20 C26 16 33 15 39 16" stroke="#FFFFFF" stroke-width="2.5" opacity="0.3" />
+      <!-- Eye + grumpy brow -->
+      <circle cx="38" cy="24" r="5.2" fill="#FFFFFF" />
+      <circle cx="40" cy="24.5" r="2.2" fill="#10291F" stroke="none" />
+      <path d="M32 18 L45 19.5" stroke-width="2.8" />
+      <!-- Tiny arm -->
+      <path d="M38 38 L44 41" stroke-width="2.8" />
+      <!-- Rounded teeth nubs -->
+      <path d="M44 38 L47 34 L50 38" fill="#FFFFFF" stroke-width="1.8" />
+      <!-- Facing chevron in front of snout -->
+      <path d="M58 24 L62 28 L58 32" fill="none" stroke="#10291F" stroke-width="2.4" />
+    </g>
+
+    <!-- Ranger Sprite on Start (3, 0) -> x=832, y=67 -->
+    <g transform="translate(832 67)" stroke="#10291F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <ellipse cx="31" cy="52" rx="16" ry="5" fill="#10291F" opacity="0.18" stroke="none" />
+      <!-- Sand 50 shirt / body -->
+      <circle cx="31" cy="39" r="13" fill="#FBF6E9" />
+      <!-- Eyes -->
+      <circle cx="26.5" cy="40" r="2.2" fill="#10291F" stroke="none" />
+      <circle cx="35.5" cy="40" r="2.2" fill="#10291F" stroke="none" />
+      <!-- Oversized Ranger 500 bucket hat -->
+      <path d="M16 31 C16 17 22 12 31 12 C40 12 46 17 46 31 Z" fill="#2E7D57" />
+      <ellipse cx="31" cy="31" rx="20" ry="5.5" fill="#2E7D57" />
+      <path d="M18 22 H44" stroke="#A8DDB0" stroke-width="3" />
+    </g>
+  </g>
+
+  <!-- Crisp Canopy 900 Board Frame -->
+  <rect x="646" y="67" width="496" height="496" rx="16" stroke="#10291F" stroke-width="6" fill="none" />
+</svg>

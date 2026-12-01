@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" fill="none" role="img" aria-labelledby="dd-video-title-label">
+  <title id="dd-video-title-label">Dino Dash video title card: horizontal logo lockup and Plan it. Run it. Don't get eaten. tagline on a warm sand frame.</title>
+
+  <!-- Warm Sand 50 background -->
+  <rect width="1920" height="1080" fill="#FBF6E9" />
+
+  <!-- Subtle bottom park horizon framing (bleed off-canvas so frame edges stay clean) -->
+  <path d="M-16 916 C320 874 640 886 960 912 C1290 880 1620 876 1936 906 L1936 1096 L-16 1096 Z" fill="#E2CD98" stroke="#10291F" stroke-width="6" stroke-linejoin="round" />
+  <path d="M-16 978 C420 946 840 956 1260 974 C1540 956 1750 958 1936 970 L1936 1096 L-16 1096 Z" fill="#EEDFB8" stroke="#10291F" stroke-width="6" stroke-linejoin="round" />
+
+  <!-- Corner Sticker Park ferns -->
+  <g stroke="#10291F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="#4CAF6A">
+    <!-- Left fern cluster -->
+    <path d="M148 1080 C96 1020 56 958 42 882 C104 918 136 992 148 1080 Z" />
+    <path d="M148 1080 C142 998 152 924 186 854 C210 934 192 1012 148 1080 Z" />
+    <path d="M148 1080 C192 1012 246 964 322 940 C286 1006 226 1054 148 1080 Z" />
+
+    <!-- Right fern cluster -->
+    <path d="M1772 1080 C1824 1020 1864 958 1878 882 C1816 918 1784 992 1772 1080 Z" />
+    <path d="M1772 1080 C1778 998 1768 924 1734 854 C1710 934 1728 1012 1772 1080 Z" />
+    <path d="M1772 1080 C1728 1012 1674 964 1598 940 C1634 1006 1694 1054 1772 1080 Z" />
+  </g>
+  <g stroke="#1F4D3A" stroke-width="4" stroke-linecap="round" opacity="0.65">
+    <path d="M148 1072 L60 902 M148 1072 L182 880 M148 1072 L302 954" />
+    <path d="M1772 1072 L1860 902 M1772 1072 L1738 880 M1772 1072 L1618 954" />
+  </g>
+
+  <!-- Centered Primary Horizontal Lockup (Dash Print + DINO DASH) -->
+  <g transform="translate(462 356)">
+    <!-- Dash Print Mark (scale 2.6 -> 166x166) -->
+    <g transform="translate(0 0) scale(2.6)">
+      <g transform="translate(0 2.4)" opacity="0.18">
+        <path fill="#10291F" d="M 23 32 C 23 26.5 28.5 21 35 21 C 39 21 41 25.5 41 32 C 41 38.5 39 43 35 43 C 28.5 43 23 37.5 23 32 Z" />
+        <path fill="#10291F" transform="translate(48.5 17.5) rotate(-28)" d="M -7 0 C -7 -3.5 -3 -5 1 -4.2 C 5.2 -3.4 8 -1.8 8 0 C 8 1.8 5.2 3.4 1 4.2 C -3 5 -7 3.5 -7 0 Z" />
+        <path fill="#10291F" transform="translate(52 32)" d="M -7 0 C -7 -3.5 -3 -5 1 -4.2 C 5.2 -3.4 8 -1.8 8 0 C 8 1.8 5.2 3.4 1 4.2 C -3 5 -7 3.5 -7 0 Z" />
+        <path fill="#10291F" transform="translate(48.5 46.5) rotate(28)" d="M -7 0 C -7 -3.5 -3 -5 1 -4.2 C 5.2 -3.4 8 -1.8 8 0 C 8 1.8 5.2 3.4 1 4.2 C -3 5 -7 3.5 -7 0 Z" />
+      </g>
+      <g stroke="#10291F" stroke-width="2.5" stroke-linecap="round">
+        <line x1="4" y1="22" x2="19" y2="22" />
+        <line x1="8.5" y1="32" x2="19" y2="32" />
+        <line x1="13" y1="42" x2="19" y2="42" />
+      </g>
+      <g fill="#FF7A1A" stroke="#10291F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M 23 32 C 23 26.5 28.5 21 35 21 C 39 21 41 25.5 41 32 C 41 38.5 39 43 35 43 C 28.5 43 23 37.5 23 32 Z" />
+        <path transform="translate(48.5 17.5) rotate(-28)" d="M -7 0 C -7 -3.5 -3 -5 1 -4.2 C 5.2 -3.4 8 -1.8 8 0 C 8 1.8 5.2 3.4 1 4.2 C -3 5 -7 3.5 -7 0 Z" />
+        <path transform="translate(52 32)" d="M -7 0 C -7 -3.5 -3 -5 1 -4.2 C 5.2 -3.4 8 -1.8 8 0 C 8 1.8 5.2 3.4 1 4.2 C -3 5 -7 3.5 -7 0 Z" />
+        <path transform="translate(48.5 46.5) rotate(28)" d="M -7 0 C -7 -3.5 -3 -5 1 -4.2 C 5.2 -3.4 8 -1.8 8 0 C 8 1.8 5.2 3.4 1 4.2 C -3 5 -7 3.5 -7 0 Z" />
+      </g>
+    </g>
+
+    <!-- DINO DASH Wordmark -->
+    <text
+      x="198"
+      y="134"
+      fill="#E2CD98"
+      font-family="'Lilita One', 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif"
+      font-size="152"
+      font-weight="400"
+      letter-spacing="0.02em"
+      transform="translate(0 7)"
+    >DINO DASH</text>
+    <text
+      x="198"
+      y="134"
+      fill="#10291F"
+      font-family="'Lilita One', 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif"
+      font-size="152"
+      font-weight="400"
+      letter-spacing="0.02em"
+    >DINO DASH</text>
+  </g>
+
+  <!-- Primary Tagline (Canopy 700 on Sand 50 = 8.92:1 AAA) -->
+  <text
+    x="960"
+    y="634"
+    text-anchor="middle"
+    fill="#1F4D3A"
+    font-family="'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif"
+    font-size="56"
+    font-weight="800"
+  >Plan it. Run it. Don't get eaten.</text>
+</svg>

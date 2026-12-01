@@ -119,6 +119,13 @@ export interface LeafConfettiParticle {
   readonly color: string;
 }
 
+export interface CrossFadeEffect {
+  /** Outgoing simulation state fading `1 -> 0` while `options.state` fades `0 -> 1` (BG §12.4). */
+  readonly fromState: SimulationState;
+  /** Normalized `0..1` cross-fade progress over `120 ms`. */
+  readonly progress: number;
+}
+
 /**
  * External animation & VFX hook interface driven by `playbackController.ts` (H6)
  * without ever modifying `boardRenderer.ts`.
@@ -160,6 +167,8 @@ export interface BoardRenderEffects {
   readonly helicopter?: HelicopterEffect | null;
   /** Leaf confetti particles in grid coordinates `0..8` (ignored when `reducedMotion` is true). */
   readonly confetti?: readonly LeafConfettiParticle[];
+  /** Optional 120 ms reduced-motion position cross-fade between `fromState` and `state` (BG §12.4). */
+  readonly crossFade?: CrossFadeEffect | null;
   /** Monotonic clock time in ms for subtle idle motion (ferns, backpack, helipad, breathing). */
   readonly idleTimeMs?: number;
   /** Honors `prefers-reduced-motion: reduce`: disables shake, confetti, hops, and idle loops. */
@@ -925,7 +934,11 @@ export function renderBoard(
   } = options;
 
   const boardPx = GRID_COLS * tilePx;
-  const reducedMotion = Boolean(effects?.reducedMotion);
+  const crossFade = ! (previewState !== null && previewState.step > 0) && effects?.crossFade
+    ? effects.crossFade
+    : null;
+  const cfProgress = crossFade ? Math.max(0, Math.min(1, crossFade.progress)) : 1;
+  const reducedMotion = Boolean(effects?.reducedMotion) || crossFade !== null;
   const isGhostActive = previewState !== null && previewState.step > 0;
   const idleTimeMs = reducedMotion || isGhostActive ? undefined : effects?.idleTimeMs;
 
@@ -995,14 +1008,35 @@ export function renderBoard(
   }
 
   // --- Z-Layer 4: Vision cones & rock-occlusion shadow fade ---
-  drawVisionCones(ctx, level, state.dinos, tilePx, {
-    alphaScale: isGhostActive ? 0.55 : 1,
-    forceDashedEdge: false,
-    drawRockShadows: true,
-  });
+  const baseConeAlpha = isGhostActive ? 0.55 : 1;
+  if (crossFade !== null && cfProgress < 1) {
+    const outConeAlpha = baseConeAlpha * (1 - cfProgress);
+    const inConeAlpha = baseConeAlpha * cfProgress;
+    if (outConeAlpha > 0) {
+      drawVisionCones(ctx, level, crossFade.fromState.dinos, tilePx, {
+        alphaScale: outConeAlpha,
+        forceDashedEdge: false,
+        drawRockShadows: true,
+      });
+    }
+    if (inConeAlpha > 0) {
+      drawVisionCones(ctx, level, state.dinos, tilePx, {
+        alphaScale: inConeAlpha,
+        forceDashedEdge: false,
+        drawRockShadows: true,
+      });
+    }
+  } else {
+    drawVisionCones(ctx, level, state.dinos, tilePx, {
+      alphaScale: baseConeAlpha,
+      forceDashedEdge: false,
+      drawRockShadows: true,
+    });
+  }
 
   // --- Z-Layer 5: Patrol routes + chevrons + hollow next-tile silhouettes ---
   const isMidStepAnimation =
+    (crossFade !== null && cfProgress < 1) ||
     effects?.playerRenderPos !== undefined ||
     (effects?.dinoRenderPosById !== undefined &&
       Object.keys(effects.dinoRenderPosById).length > 0);
@@ -1017,47 +1051,75 @@ export function renderBoard(
   const realSpriteAlpha = isGhostActive ? 0.6 : 1;
   const catchingDinoId = isGhostActive ? null : (effects?.catchingDinoId ?? null);
 
-  ctx.save();
-  ctx.globalAlpha = realSpriteAlpha;
+  const drawActorsPass = (
+    passState: SimulationState,
+    passEffects: BoardRenderEffects | undefined,
+    alpha: number,
+    passCatchingId: string | null,
+  ) => {
+    if (alpha <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
 
-  // Draw all non-catching dinos first (Layer 7)
-  let catchingDino: DinoRuntimeState | null = null;
-  for (const dino of state.dinos) {
-    if (catchingDinoId && dino.id === catchingDinoId) {
-      catchingDino = dino;
-      continue;
+    let catchingDino: DinoRuntimeState | null = null;
+    for (const dino of passState.dinos) {
+      if (passCatchingId && dino.id === passCatchingId) {
+        catchingDino = dino;
+        continue;
+      }
+      drawDinoSprite(ctx, dino, tilePx, passEffects, reducedMotion, isGhostActive);
     }
-    drawDinoSprite(ctx, dino, tilePx, effects, reducedMotion, isGhostActive);
+
+    if (!passEffects?.hidePlayer) {
+      const playerPos = passEffects?.playerRenderPos ?? passState.playerPos;
+      const { cx, cy } = tileCenterPx(playerPos, tilePx);
+      const derivedPlayerState: PlayerVisualState = passState.isHidden
+        ? 'hidden'
+        : passState.hasBackpack
+          ? 'carrying'
+          : 'idle';
+      const resolvedPlayerState = passEffects?.playerVisualState ?? derivedPlayerState;
+
+      drawPlayer(ctx, cx, cy, tilePx, {
+        facing: passState.playerFacing,
+        state: resolvedPlayerState,
+        hasBackpack: passState.hasBackpack,
+        hopPx: reducedMotion ? 0 : (passEffects?.playerHopPx ?? 0),
+        idleTimeMs,
+        reducedMotion: reducedMotion || isGhostActive,
+        walkFrame: passEffects?.playerWalkFrame ?? 0,
+      });
+    }
+
+    if (catchingDino !== null) {
+      drawDinoSprite(ctx, catchingDino, tilePx, passEffects, reducedMotion, false);
+    }
+
+    ctx.restore();
+  };
+
+  if (crossFade !== null && cfProgress < 1) {
+    // BG §12.4: 120 ms reduced-motion cross-fade (`fromState` 1 -> 0, `state` 0 -> 1, zero hop/shake/confetti)
+    drawActorsPass(
+      crossFade.fromState,
+      { reducedMotion: true },
+      realSpriteAlpha * (1 - cfProgress),
+      null,
+    );
+    const incomingEffects: BoardRenderEffects = {
+      ...effects,
+      playerHopPx: 0,
+      reducedMotion: true,
+    };
+    drawActorsPass(
+      state,
+      incomingEffects,
+      realSpriteAlpha * cfProgress,
+      catchingDinoId,
+    );
+  } else {
+    drawActorsPass(state, effects, realSpriteAlpha, catchingDinoId);
   }
-
-  // Draw Player (Layer 8)
-  if (!effects?.hidePlayer) {
-    const playerPos = effects?.playerRenderPos ?? state.playerPos;
-    const { cx, cy } = tileCenterPx(playerPos, tilePx);
-    const derivedPlayerState: PlayerVisualState = state.isHidden
-      ? 'hidden'
-      : state.hasBackpack
-        ? 'carrying'
-        : 'idle';
-    const resolvedPlayerState = effects?.playerVisualState ?? derivedPlayerState;
-
-    drawPlayer(ctx, cx, cy, tilePx, {
-      facing: state.playerFacing,
-      state: resolvedPlayerState,
-      hasBackpack: state.hasBackpack,
-      hopPx: reducedMotion ? 0 : (effects?.playerHopPx ?? 0),
-      idleTimeMs,
-      reducedMotion: reducedMotion || isGhostActive,
-      walkFrame: effects?.playerWalkFrame ?? 0,
-    });
-  }
-
-  // If a dino is lunging to catch the player, draw it above the player (BG §9.3 #8)
-  if (catchingDino !== null) {
-    drawDinoSprite(ctx, catchingDino, tilePx, effects, reducedMotion, false);
-  }
-
-  ctx.restore();
 
   // --- Z-Layer 9: Effects (never draw caught warnings during ghost preview!) ---
   if (!isGhostActive && effects) {

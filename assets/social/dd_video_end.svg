@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" fill="none" role="img" aria-labelledby="dd-video-end-label">
+  <title id="dd-video-end-label">Dino Dash video end card: reversed logo lockup, Play on Reddit headline, and Interactive Post callout on a Canopy 900 dark frame.</title>
+
+  <!-- Canopy 900 dark background -->
+  <rect width="1920" height="1080" fill="#10291F" />
+
+  <!-- Subtle dark canopy ridge and corner fern accents at bottom edge -->
+  <path d="M-16 930 C360 886 720 900 1080 924 C1420 894 1700 894 1936 916 L1936 1096 L-16 1096 Z" fill="#1F4D3A" stroke="#10291F" stroke-width="6" stroke-linejoin="round" />
+  <g stroke="#10291F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="#2E7D57">
+    <!-- Left fern cluster -->
+    <path d="M148 1080 C96 1020 56 958 42 882 C104 918 136 992 148 1080 Z" />
+    <path d="M148 1080 C142 998 152 924 186 854 C210 934 192 1012 148 1080 Z" />
+    <path d="M148 1080 C192 1012 246 964 322 940 C286 1006 226 1054 148 1080 Z" />
+    <!-- Right fern cluster -->
+    <path d="M1772 1080 C1824 1020 1864 958 1878 882 C1816 918 1784 992 1772 1080 Z" />
+    <path d="M1772 1080 C1778 998 1768 924 1734 854 C1710 934 1728 1012 1772 1080 Z" />
+    <path d="M1772 1080 C1728 1012 1674 964 1598 940 C1634 1006 1694 1054 1772 1080 Z" />
+  </g>
+
+  <!-- Reversed Horizontal Logo Lockup centered (BG §4.3: Escape Orange mark + Sand 50 wordmark) -->
+  <g transform="translate(508 214)">
+    <g transform="translate(0 0) scale(2.35)">
+      <!-- Reversed speed lines in Sand 50 for crisp readability on Canopy 900 -->
+      <g stroke="#FBF6E9" stroke-width="2.5" stroke-linecap="round">
+        <line x1="4" y1="22" x2="19" y2="22" />
+        <line x1="8.5" y1="32" x2="19" y2="32" />
+        <line x1="13" y1="42" x2="19" y2="42" />
+      </g>
+      <g fill="#FF7A1A" stroke="#10291F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M 23 32 C 23 26.5 28.5 21 35 21 C 39 21 41 25.5 41 32 C 41 38.5 39 43 35 43 C 28.5 43 23 37.5 23 32 Z" />
+        <path transform="translate(48.5 17.5) rotate(-28)" d="M -7 0 C -7 -3.5 -3 -5 1 -4.2 C 5.2 -3.4 8 -1.8 8 0 C 8 1.8 5.2 3.4 1 4.2 C -3 5 -7 3.5 -7 0 Z" />
+        <path transform="translate(52 32)" d="M -7 0 C -7 -3.5 -3 -5 1 -4.2 C 5.2 -3.4 8 -1.8 8 0 C 8 1.8 5.2 3.4 1 4.2 C -3 5 -7 3.5 -7 0 Z" />
+        <path transform="translate(48.5 46.5) rotate(28)" d="M -7 0 C -7 -3.5 -3 -5 1 -4.2 C 5.2 -3.4 8 -1.8 8 0 C 8 1.8 5.2 3.4 1 4.2 C -3 5 -7 3.5 -7 0 Z" />
+      </g>
+    </g>
+
+    <text
+      x="182"
+      y="122"
+      fill="#FBF6E9"
+      font-family="'Lilita One', 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif"
+      font-size="138"
+      font-weight="400"
+      letter-spacing="0.02em"
+    >DINO DASH</text>
+  </g>
+
+  <!-- Play on Reddit headline (Sand 50 on Canopy 900 = 14.32:1 AAA) -->
+  <text
+    x="960"
+    y="526"
+    text-anchor="middle"
+    fill="#FBF6E9"
+    font-family="'Lilita One', 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif"
+    font-size="80"
+    font-weight="400"
+    letter-spacing="0.01em"
+  >Play on Reddit</text>
+
+  <!-- Daily hook line (Fern 200 on Canopy 900, approved dark-mode secondary text) -->
+  <text
+    x="960"
+    y="596"
+    text-anchor="middle"
+    fill="#A8DDB0"
+    font-family="'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif"
+    font-size="36"
+    font-weight="600"
+  >New park. Same dinosaurs. Can you get out?</text>
+
+  <!-- Single Escape Orange demo post callout band (Canopy 900 text on Escape 500 = 5.92:1 AA) -->
+  <g transform="translate(520 662)">
+    <rect x="0" y="8" width="880" height="104" rx="28" fill="#B84A00" />
+    <rect x="0" y="0" width="880" height="104" rx="28" fill="#FF7A1A" stroke="#10291F" stroke-width="5" />
+    <text
+      x="440"
+      y="64"
+      text-anchor="middle"
+      fill="#10291F"
+      font-family="'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif"
+      font-size="34"
+      font-weight="800"
+    >Play today's park in the live Interactive Post</text>
+  </g>
+</svg>
