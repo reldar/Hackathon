@@ -13,6 +13,9 @@ import {
   type UserDailyProgress,
 } from '../../shared/types';
 import { ActionPad } from '../components/ActionPad';
+import { HeatmapLegend } from '../components/HeatmapLegend';
+import { BiteMarkIcon } from '../components/Icons';
+import { LeaderboardSheet } from '../components/LeaderboardSheet';
 import { ResultSheet } from '../components/ResultSheet';
 import { Timeline } from '../components/Timeline';
 import { createPlaybackController, type PlaybackController, type PlaybackFrame } from '../game/playbackController';
@@ -34,6 +37,7 @@ const PLAY_CSS = `
   .dd-play-line { margin: 0; min-height: var(--dd-lh-label); font-size: var(--dd-text-label); line-height: var(--dd-lh-label);
     font-weight: 800; text-align: center; color: var(--dd-text-muted);
     display: flex; align-items: center; justify-content: center; gap: var(--dd-space-2); flex-wrap: wrap; }
+  .dd-heat-toggle { display: inline-flex; align-items: center; gap: var(--dd-space-1); }
   .dd-play-controls { width: 100%; display: flex; flex-direction: column; gap: var(--dd-space-2); }
 `;
 
@@ -73,6 +77,7 @@ export function PlayScreen({ daily, onToast }: PlayScreenProps) {
   const [heatmap, setHeatmap] = useState<HeatmapResponse | null>(null);
   const [showHeatmap, setShowHeatmap] = useState(false);
   const [hasRun, setHasRun] = useState(daily.userProgress?.hasPlayedToday === true);
+  const [lbOpen, setLbOpen] = useState(false);
   const controllerRef = useRef<PlaybackController | null>(null);
 
   useEffect(() => () => controllerRef.current?.stop(), []);
@@ -173,8 +178,8 @@ export function PlayScreen({ daily, onToast }: PlayScreenProps) {
     setFast(true);
   }, [fast]);
 
-  const seeHeatmap = useCallback(async () => {
-    rewind();
+  // Fetch fresh counts every time the map is opened (other rangers keep getting eaten).
+  const openHeatmap = useCallback(async () => {
     try {
       const r = await fetch('/api/heatmap');
       if (!r.ok) throw new Error('heatmap');
@@ -183,12 +188,17 @@ export function PlayScreen({ daily, onToast }: PlayScreenProps) {
     } catch {
       onToast(MICROCOPY.genericError);
     }
-  }, [rewind, onToast]);
+  }, [onToast]);
+
+  const seeHeatmap = useCallback(() => {
+    rewind();
+    void openHeatmap();
+  }, [rewind, openHeatmap]);
 
   // Desktop keyboard: arrows, H/Space, Enter, Backspace, R, Esc.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || lbOpen) return;
       // Don't plan steps behind an open dialog (How to play). The result sheet is handled below.
       if (phase !== 'result' && document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       const onButton = e.target instanceof HTMLButtonElement;
@@ -214,7 +224,7 @@ export function PlayScreen({ daily, onToast }: PlayScreenProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, addAction, run, removeStep, rewind]);
+  }, [phase, lbOpen, addAction, run, removeStep, rewind]);
 
   const line =
     phase === 'plan'
@@ -243,9 +253,19 @@ export function PlayScreen({ daily, onToast }: PlayScreenProps) {
         {phase === 'plan' && selected !== null && (
           <button type="button" className="dd-btn-tertiary" onClick={removeStep}>Remove step {selected + 1}</button>
         )}
-        {phase === 'plan' && selected === null && !message && hasRun && heatmap && !isPractice && (
-          <button type="button" className="dd-btn-tertiary" aria-pressed={showHeatmap} onClick={() => setShowHeatmap((v) => !v)}>
-            {showHeatmap ? 'Hide eaten here map' : 'Show eaten here map'}
+        {phase === 'plan' && selected === null && !message && showHeatmap && heatmap && (
+          <HeatmapLegend totalCatches={heatmap.totalCatches} />
+        )}
+        {/* BG §16.1 strict rule: unlocked after the first daily run, off until the ranger turns it on. */}
+        {phase === 'plan' && selected === null && !message && hasRun && !isPractice && (
+          <button
+            type="button"
+            className="dd-btn-tertiary dd-heat-toggle"
+            aria-pressed={showHeatmap}
+            onClick={() => (showHeatmap ? setShowHeatmap(false) : void openHeatmap())}
+          >
+            <BiteMarkIcon size={20} aria-hidden="true" />
+            {showHeatmap ? 'Hide map' : 'Eaten here map'}
           </button>
         )}
       </div>
@@ -279,10 +299,11 @@ export function PlayScreen({ daily, onToast }: PlayScreenProps) {
           attemptNumber={attempts}
           canPostComment={daily.canPostComment}
           onRewind={rewind}
-          {...(!isPractice ? { onSeeHeatmap: seeHeatmap } : {})}
+          {...(!isPractice ? { onSeeHeatmap: seeHeatmap, onSeeLeaderboard: () => setLbOpen(true) } : {})}
           onToast={onToast}
         />
       )}
+      {lbOpen && <LeaderboardSheet onClose={() => setLbOpen(false)} onToast={onToast} />}
     </div>
   );
 }

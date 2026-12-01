@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="320" height="200" fill="none" role="img" aria-labelledby="dd-splash-title">
+  <title id="dd-splash-title">A park with ferns, rocks, a helipad in the distance, a T-Rex peeking over a rock, and a ranger's bucket hat hiding behind a fern.</title>
+  <!-- Transparent sky so the weekday mood background tints the scene (BG 7.4). Brand hex values only (BG 5). -->
+  <g stroke="#10291F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Ground: two layered hills -->
+    <path d="M4 150 C60 128 130 132 176 140 C226 130 280 128 316 142 L316 196 L4 196 Z" fill="#E2CD98" />
+    <path d="M4 168 C70 154 150 158 210 164 C252 158 290 158 316 164 L316 196 L4 196 Z" fill="#EEDFB8" />
+
+    <!-- Helipad in the distance -->
+    <ellipse cx="258" cy="140" rx="30" ry="10" fill="#FF7A1A" />
+    <path d="M250 136 V144 M266 136 V144 M250 140 H266" stroke-width="2.5" />
+
+    <!-- Big Rex peeking from behind the rocks -->
+    <path d="M98 128 C96 104 108 88 130 86 C150 84 166 92 168 104 C170 114 162 120 150 121 L146 128 Z" fill="#D9653B" />
+    <path d="M150 121 C158 120 166 116 168 108" />
+    <circle cx="138" cy="101" r="6" fill="#FFFFFF" />
+    <circle cx="140" cy="102" r="2.6" fill="#10291F" stroke="none" />
+    <path d="M128 92 L148 94" stroke-width="3" />
+    <circle cx="160" cy="100" r="1.4" fill="#10291F" stroke="none" />
+    <path d="M150 121 L152 115 L155 120 L158 114 L161 118" fill="#FFFFFF" stroke-width="1.8" />
+
+    <!-- Rocks in front of Big Rex -->
+    <path d="M84 150 C80 132 92 120 112 120 C128 120 134 128 138 138 C150 130 170 132 174 146 C176 156 168 162 156 162 L96 162 C88 162 85 157 84 150 Z" fill="#7C766B" />
+    <path d="M96 132 C100 127 106 125 112 125" stroke="#FBF6E9" stroke-width="2" opacity="0.7" />
+    <path d="M146 140 C150 137 155 136 160 137" stroke="#FBF6E9" stroke-width="2" opacity="0.7" />
+
+    <!-- Ranger's bucket hat crouched behind the right fern -->
+    <path d="M208 160 C208 148 216 142 226 142 C236 142 244 148 244 160 Z" fill="#2E7D57" />
+    <path d="M200 161 C200 157 212 156 226 156 C240 156 252 157 252 161 C252 165 240 166 226 166 C212 166 200 165 200 161 Z" fill="#2E7D57" />
+    <path d="M210 150 H242" stroke="#A8DDB0" stroke-width="2.5" />
+    <circle cx="219" cy="171" r="2" fill="#10291F" stroke="none" />
+    <circle cx="233" cy="171" r="2" fill="#10291F" stroke="none" />
+
+    <!-- Front fern fans -->
+    <g fill="#4CAF6A">
+      <path d="M226 196 C214 186 202 176 196 160 C210 166 220 178 226 196 Z" />
+      <path d="M226 196 C224 180 224 166 230 150 C236 166 234 182 226 196 Z" />
+      <path d="M226 196 C234 182 244 172 260 166 C254 180 242 190 226 196 Z" />
+      <path d="M226 196 C238 190 252 188 268 190 C256 196 242 198 226 196 Z" />
+      <path d="M226 196 C214 192 200 190 186 192 C198 198 212 199 226 196 Z" />
+
+      <path d="M52 196 C38 184 28 170 24 152 C40 160 48 176 52 196 Z" />
+      <path d="M52 196 C50 178 52 160 60 144 C66 162 62 180 52 196 Z" />
+      <path d="M52 196 C62 180 74 168 92 162 C84 178 70 190 52 196 Z" />
+      <path d="M52 196 C66 190 82 188 98 192 C84 198 68 199 52 196 Z" />
+      <path d="M52 196 C38 192 22 190 8 192 C20 198 36 199 52 196 Z" />
+    </g>
+    <g stroke="#1F4D3A" stroke-width="1.5" opacity="0.6">
+      <path d="M226 194 L200 164 M226 194 L230 156 M226 194 L256 170" />
+      <path d="M52 194 L28 156 M52 194 L59 150 M52 194 L88 166" />
+    </g>
+  </g>
+</svg>

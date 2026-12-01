@@ -715,6 +715,24 @@ describe('Multi-account daily community loop: Heatmap, Leaderboard & Snoovatars 
 });
 
 describe('Practice isolation (R24)', () => {
+  it('counts each ranger once per heatmap tile so one account cannot flood the map', async () => {
+    const { app, reddit } = createHarness('2026-11-30T15:00:00.000Z');
+    reddit.currentUsername = 'ranger_spam';
+    for (let i = 0; i < 3; i += 1) {
+      const res = await postJson(app, '/api/run', { moves: PARK_1_CAUGHT_MOVES });
+      expect(res.status).toBe(200);
+    }
+    const spamHeat = (await (await app.request('/api/heatmap')).json()) as HeatmapResponse;
+    expect(spamHeat.tileCounts['3,5']).toBe(1);
+    expect(spamHeat.totalCatches).toBe(1);
+
+    reddit.currentUsername = 'ranger_other';
+    await postJson(app, '/api/run', { moves: PARK_1_CAUGHT_MOVES });
+    const heat = (await (await app.request('/api/heatmap')).json()) as HeatmapResponse;
+    expect(heat.tileCounts['3,5']).toBe(2);
+    expect(heat.totalCatches).toBe(2);
+  });
+
   it('never mutates daily leaderboard, heatmap, best, or streak during practice runs', async () => {
     const { app, redis, reddit } = createHarness('2026-11-30T12:00:00.000Z');
     reddit.currentUsername = 'ranger_practice';

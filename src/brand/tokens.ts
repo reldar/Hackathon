@@ -21,6 +21,8 @@ export const color = {
   twig600: "#8A5A2E",
   amber400: "#F2B134",
   mint500: "#2BB673",
+  medalSilver: "#C9C9C9",
+  medalBronze: "#D99A5B",
   white: "#FFFFFF",
 } as const;
 

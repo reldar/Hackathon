@@ -15,26 +15,12 @@ export interface ResultSheetProps {
   readonly canPostComment: boolean;
   readonly onRewind: () => void;
   readonly onSeeHeatmap?: () => void;
+  /** Daily escapes only: opens today's best escapes (M5). */
+  readonly onSeeLeaderboard?: () => void;
   readonly onToast: (message: string) => void;
 }
 
 const SHEET_CSS = `
-  @keyframes dd-sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
-  .dd-scrim {
-    position: fixed; inset: 0; z-index: 800;
-    background-color: var(--dd-scrim);
-    display: flex; align-items: flex-end; justify-content: center;
-  }
-  .dd-sheet {
-    width: 100%; max-width: 480px;
-    padding: var(--dd-space-5) var(--dd-space-5) max(var(--dd-space-5), env(safe-area-inset-bottom));
-    background-color: var(--dd-surface); color: var(--dd-text);
-    border: var(--dd-stroke) solid var(--dd-outline); border-bottom: none;
-    border-radius: var(--dd-radius-card) var(--dd-radius-card) 0 0;
-    box-shadow: var(--dd-shadow-card);
-    display: flex; flex-direction: column; gap: var(--dd-space-3);
-    animation: dd-sheet-up var(--dd-dur-card) var(--dd-ease-out);
-  }
   /* Filled sticker label: approved pairs (white/chomp-700 7.75:1, white/ranger-500 5.02:1) in light and dark. */
   .dd-banner { align-self: flex-start; margin: 0; padding: 0 var(--dd-space-3); color: var(--dd-white);
     border: var(--dd-stroke) solid var(--dd-outline); border-radius: var(--dd-radius-s); box-shadow: var(--dd-shadow-key);
@@ -54,7 +40,6 @@ const SHEET_CSS = `
     border-radius: 14px; background-color: var(--dd-amber-400); color: var(--dd-canopy-900);
     border: var(--dd-stroke) solid var(--dd-outline);
     font-weight: 800; font-size: var(--dd-text-label); line-height: 24px; }
-  @media (prefers-reduced-motion: reduce) { .dd-sheet { animation: none; } }
 `;
 
 /** Caught / Escaped slide-up result sheet (R13, R14, BG §11.5). The board stays visible above. */
@@ -67,6 +52,7 @@ export function ResultSheet({
   canPostComment,
   onRewind,
   onSeeHeatmap,
+  onSeeLeaderboard,
   onToast,
 }: ResultSheetProps) {
   const primaryRef = useRef<HTMLButtonElement | null>(null);
@@ -123,6 +109,11 @@ export function ResultSheet({
             <button ref={primaryRef} type="button" className="dd-btn-tertiary" onClick={onRewind}>
               {MICROCOPY.tryForFewerSteps}
             </button>
+            {onSeeLeaderboard && (
+              <button type="button" className="dd-btn-tertiary" onClick={onSeeLeaderboard}>
+                {MICROCOPY.leaderboardTitle} →
+              </button>
+            )}
           </>
         ) : (
           <>

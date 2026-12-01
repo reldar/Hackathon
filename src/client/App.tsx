@@ -1,16 +1,31 @@
 import { useCallback, useEffect, useState } from 'react';
-import { formatParkParHeader, MICROCOPY } from '../brand/copy';
+import { formatParkParHeader, formatStreakLabel, MICROCOPY } from '../brand/copy';
 import { weekdayMoods } from '../brand/tokens';
 import { LEVELS } from '../shared/levels';
 import {
   formatParkNumber,
-  MAX_STEPS,
   type DailyStateResponse,
+  type LevelDefinition,
 } from '../shared/types';
 import { HowToPlayModal } from './components/HowToPlayModal';
-import { Info, Volume2, VolumeX } from './components/Icons';
+import { ArrowLeft, FootprintTrailIcon, Info, Volume2, VolumeX } from './components/Icons';
 import { Toast } from './components/Toast';
+import { ArchiveScreen } from './screens/ArchiveScreen';
 import { PlayScreen } from './screens/PlayScreen';
+import { StartScreen } from './screens/StartScreen';
+
+type Screen = 'start' | 'archive' | 'play';
+
+/** Practice state built from a shared park: no network needed (R24, N6). */
+function practiceDaily(base: DailyStateResponse, level: LevelDefinition): DailyStateResponse {
+  return {
+    ...base,
+    level: { ...level, isPractice: true },
+    isPractice: true,
+    canPostComment: false,
+    userProgress: { ...base.userProgress, hasPlayedToday: false, attemptsCount: 0, catchesCount: 0, attemptHistory: [], catchTiles: [] },
+  };
+}
 
 /** Offline fallback (N6): play the first shipped park locally if `/api/daily` is unreachable. */
 const OFFLINE_DAILY: DailyStateResponse = {
@@ -112,13 +127,6 @@ const SHELL_CSS = `
     box-shadow: none;
   }
 
-  .dd-hero {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: var(--dd-space-3);
-  }
 
   .dd-wordmark {
     margin: 0;
@@ -137,46 +145,9 @@ const SHELL_CSS = `
     line-height: var(--dd-lh-body);
   }
 
-  .dd-stage-preview {
-    width: 100%;
-    max-width: 344px;
-    aspect-ratio: 1 / 1;
-    border: 4px solid var(--dd-board-frame);
-    border-radius: var(--dd-radius-s);
-    background-color: var(--dd-sand-200);
-    box-shadow: var(--dd-shadow-board);
-    color: var(--dd-canopy-900);
-    padding: var(--dd-space-4);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: var(--dd-space-2);
-  }
 
-  .dd-stage-label {
-    margin: 0;
-    font-family: var(--dd-font-display);
-    font-size: var(--dd-text-display-m);
-    line-height: var(--dd-lh-display-m);
-    font-variant-numeric: tabular-nums;
-  }
 
-  .dd-stage-hint {
-    margin: 0;
-    max-width: 28ch;
-    font-size: var(--dd-text-label);
-    line-height: var(--dd-lh-label);
-    font-weight: 800;
-    text-align: center;
-  }
 
-  .dd-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--dd-space-3);
-  }
 
   .dd-btn-primary {
     min-height: 56px;
@@ -259,6 +230,65 @@ const SHELL_CSS = `
     text-decoration: underline;
   }
 
+  .dd-header-left {
+    display: flex;
+    align-items: center;
+    gap: var(--dd-space-2);
+    min-width: 0;
+  }
+
+  .dd-park-number {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dd-streak {
+    min-height: 28px;
+    padding: 0 var(--dd-space-2);
+    border-radius: 14px;
+    border: var(--dd-stroke) solid var(--dd-outline);
+    background-color: var(--dd-amber-400);
+    color: var(--dd-canopy-900);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--dd-space-1);
+    font-size: var(--dd-text-label);
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  /* Shared slide-up sheet (result card, leaderboard): BG §10.5, §11.5 */
+  @keyframes dd-sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+  .dd-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 800;
+    background-color: var(--dd-scrim);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .dd-sheet {
+    width: 100%;
+    max-width: 480px;
+    max-height: 90dvh;
+    overflow-y: auto;
+    padding: var(--dd-space-5) var(--dd-space-5) max(var(--dd-space-5), env(safe-area-inset-bottom));
+    background-color: var(--dd-surface);
+    color: var(--dd-text);
+    border: var(--dd-stroke) solid var(--dd-outline);
+    border-bottom: none;
+    border-radius: var(--dd-radius-card) var(--dd-radius-card) 0 0;
+    box-shadow: var(--dd-shadow-card);
+    display: flex;
+    flex-direction: column;
+    gap: var(--dd-space-3);
+    animation: dd-sheet-up var(--dd-dur-card) var(--dd-ease-out);
+  }
+
   .dd-header-tools {
     display: flex;
     gap: var(--dd-space-2);
@@ -285,6 +315,10 @@ const SHELL_CSS = `
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .dd-sheet {
+      animation: none;
+    }
+
     .dd-icon-btn,
     .dd-btn-primary,
     .dd-btn-secondary {
@@ -301,10 +335,14 @@ const SHELL_CSS = `
 
 export function App() {
   const [dailyState, setDailyState] = useState<DailyStateResponse | null>(null);
-  const [started, setStarted] = useState(false);
+  const [screen, setScreen] = useState<Screen>('start');
+  const [practice, setPractice] = useState<DailyStateResponse | null>(null);
   const [muted, setMuted] = useState(true);
   const [infoOpen, setInfoOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [systemDark] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches === true,
+  );
   const dismissToast = useCallback(() => setToast(null), []);
 
   useEffect(() => {
@@ -330,20 +368,44 @@ export function App() {
   }, []);
 
   const daily = dailyState ?? OFFLINE_DAILY;
-  const parkNumber = daily.level.parkNumber;
-  const par = daily.level.par;
+  const playing = practice ?? daily;
   const weekdayIndex = daily.level.weekday;
   const weekdayKey = weekdayMoods[weekdayIndex]?.key ?? 'tue';
-  const playerCount = dailyState?.dailyPlayerCount ?? 0;
+  const streak = dailyState?.userProgress.streak ?? 0;
   // Practice is announced by the banner under the header, keeping this to one line at 375 px.
-  const headerLabel = started ? formatParkParHeader(parkNumber, par) : `Park #${formatParkNumber(parkNumber)}`;
+  const headerLabel =
+    screen === 'play'
+      ? formatParkParHeader(playing.level.parkNumber, playing.level.par)
+      : `Park #${formatParkNumber(daily.level.parkNumber)}`;
+
+  const goBack = () => {
+    if (screen === 'play' && practice) {
+      setScreen('archive');
+    } else {
+      setScreen('start');
+    }
+    setPractice(null);
+  };
 
   return (
     <>
       <style>{SHELL_CSS}</style>
-      <main className="dd-shell" data-weekday={weekdayKey} data-mode={started ? 'play' : 'start'}>
+      <main className="dd-shell" data-weekday={weekdayKey} data-mode={screen === 'start' ? 'start' : 'play'}>
         <header className="dd-header">
-          <p className="dd-park-number">{headerLabel}</p>
+          <div className="dd-header-left">
+            {screen !== 'start' && (
+              <button type="button" className="dd-icon-btn" aria-label="Back" onClick={goBack}>
+                <ArrowLeft size={22} />
+              </button>
+            )}
+            <p className="dd-park-number">{headerLabel}</p>
+            {screen === 'start' && streak > 0 && (
+              <span className="dd-streak">
+                <FootprintTrailIcon size={16} aria-hidden="true" />
+                {formatStreakLabel(streak)}
+              </span>
+            )}
+          </div>
           <div className="dd-header-tools">
             <button
               type="button"
@@ -365,42 +427,26 @@ export function App() {
           </div>
         </header>
 
-        {started ? (
-          <PlayScreen daily={daily} onToast={setToast} />
-        ) : (
-          <>
-            <section className="dd-hero" aria-labelledby="dd-title">
-              <h1 id="dd-title" className="dd-wordmark">
-                DINO DASH
-              </h1>
-              <p className="dd-tagline">Plan it. Run it. Don't get eaten.</p>
-              <div
-                className="dd-stage-preview"
-                role="img"
-                aria-label={`Park ${parkNumber}. 8 by 8 stealth grid. Par ${par} steps, up to ${MAX_STEPS} steps per plan.`}
-              >
-                <p className="dd-stage-label">Par {par}</p>
-                <p className="dd-stage-hint">
-                  Collect your backpack and reach the helipad in 14 steps.
-                </p>
-              </div>
-            </section>
-
-            <footer className="dd-actions">
-              <button
-                type="button"
-                className="dd-btn-primary"
-                onClick={() => setStarted(true)}
-              >
-                {MICROCOPY.startButton}
-              </button>
-              {playerCount > 0 && (
-                <p className="dd-social-proof">
-                  {playerCount.toLocaleString()} rangers played today
-                </p>
-              )}
-            </footer>
-          </>
+        {screen === 'start' && (
+          <StartScreen
+            {...(dailyState?.dailyPlayerCount !== undefined ? { playerCount: dailyState.dailyPlayerCount } : {})}
+            darkFrame={systemDark || weekdayIndex >= 5}
+            onStart={() => setScreen('play')}
+            onPractice={() => setScreen('archive')}
+          />
+        )}
+        {screen === 'archive' && (
+          <ArchiveScreen
+            {...(dailyState?.archiveParks ? { archiveParks: dailyState.archiveParks } : {})}
+            todayParkNumber={daily.level.parkNumber}
+            onPick={(level) => {
+              setPractice(practiceDaily(daily, level));
+              setScreen('play');
+            }}
+          />
+        )}
+        {screen === 'play' && (
+          <PlayScreen key={`${playing.level.parkNumber}-${playing.isPractice}`} daily={playing} onToast={setToast} />
         )}
       </main>
       <HowToPlayModal open={infoOpen} onClose={() => setInfoOpen(false)} />

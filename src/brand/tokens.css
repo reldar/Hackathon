@@ -25,6 +25,10 @@
   --dd-amber-400:  #F2B134;
   --dd-mint-500:   #2BB673;
 
+  /* Leaderboard medal chips (§16.2); gold uses amber-400 */
+  --dd-medal-silver: #C9C9C9;
+  --dd-medal-bronze: #D99A5B;
+
   /* Color: utility */
   --dd-white:  #FFFFFF;
   --dd-ink-60: rgba(16, 41, 31, 0.60);

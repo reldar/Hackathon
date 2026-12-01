@@ -549,8 +549,9 @@ export async function recordDailyRunInRedis(
 
       if (result.caught && result.caught.reason !== 'out_of_steps') {
         const caughtCoord = result.caught.tile;
-        await redis.hIncrBy(heatKey(dayKey), toCoordKey(caughtCoord), 1);
+        // One count per ranger per tile per day: repeat runs can't flood the community heatmap.
         if (!catchTiles.some((existing) => coordsEqual(existing, caughtCoord))) {
+          await redis.hIncrBy(heatKey(dayKey), toCoordKey(caughtCoord), 1);
           catchTiles.push(caughtCoord);
         }
       }
