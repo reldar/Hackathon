@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "rootDir": ".",
+    "outDir": "./dist/types/node",
+    "tsBuildInfoFile": "./dist/types/node/tsconfig.tsbuildinfo"
+  },
+  "include": ["vite.config.ts", "vitest.config.ts"],
+  "exclude": []
+}

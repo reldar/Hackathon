@@ -1,0 +1,41 @@
+{
+  "name": "dino-dash",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "BSD-3-Clause",
+  "description": "Dino Dash — daily stealth puzzle Interactive Post built on Devvit Web",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "build": "vite build",
+    "dev": "devvit playtest",
+    "typecheck": "tsc --build",
+    "test:types": "tsc --build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "validate-levels": "tsx scripts/validate-levels.ts",
+    "upload:private": "npm run typecheck && npm run build && devvit upload"
+  },
+  "dependencies": {
+    "@devvit/start": "0.15.6",
+    "@devvit/web": "0.15.6",
+    "@hono/node-server": "^2.1.6",
+    "devvit": "0.15.6",
+    "hono": "^4.13.17",
+    "lucide-react": "^1.84.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.7",
+    "vitest": "^4.1.12"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["DOM", "DOM.Iterable", "ES2023"],
+    "jsx": "react-jsx",
+    "customConditions": ["browser"],
+    "types": ["vite/client"],
+    "rootDir": "./src",
+    "outDir": "./dist/types/client",
+    "tsBuildInfoFile": "./dist/types/client/tsconfig.tsbuildinfo"
+  },
+  "include": ["src/client/**/*", "src/brand/**/*"],
+  "exclude": [],
+  "references": [
+    {
+      "path": "./tsconfig.shared.json"
+    }
+  ]
+}

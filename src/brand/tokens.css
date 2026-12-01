@@ -1,0 +1,185 @@
+/* src/brand/tokens.css — Dino Dash design tokens (BRANDGUIDELINE.md v1.1 §5, §6.2, §11.6, §12.2, §20.1) */
+
+:root {
+  /* Color: core */
+  --dd-canopy-900: #10291F;
+  --dd-canopy-700: #1F4D3A;
+  --dd-ranger-500: #2E7D57;
+  --dd-fern-400:   #4CAF6A;
+  --dd-fern-200:   #A8DDB0;
+  --dd-sand-50:    #FBF6E9;
+  --dd-sand-200:   #EEDFB8;
+  --dd-sand-300:   #E2CD98;
+  --dd-escape-500: #FF7A1A;
+  --dd-escape-700: #B84A00;
+  --dd-chomp-500:  #E5383B;
+  --dd-chomp-700:  #A4161A;
+
+  /* Color: game objects */
+  --dd-rex-500:    #D9653B;
+  --dd-raptor-500: #3B7EA1;
+  --dd-pack-500:   #2F80ED;
+  --dd-rock-500:   #7C766B;
+  --dd-rock-700:   #545048;
+  --dd-twig-600:   #8A5A2E;
+  --dd-amber-400:  #F2B134;
+  --dd-mint-500:   #2BB673;
+
+  /* Color: utility */
+  --dd-white:  #FFFFFF;
+  --dd-ink-60: rgba(16, 41, 31, 0.60);
+  --dd-ink-12: rgba(16, 41, 31, 0.12);
+  --dd-scrim:  rgba(16, 41, 31, 0.72);
+
+  /* Heatmap ramp */
+  --dd-heat-1: #FFF1C1;
+  --dd-heat-2: #FFD27A;
+  --dd-heat-3: #FF9F4A;
+  --dd-heat-4: #C62828;
+  --dd-heat-5: #7A1218;
+
+  /* Weekday mood backgrounds (§11.6) */
+  --dd-mood-mon: #EAF4EC;
+  --dd-mood-tue: #FBF6E9;
+  --dd-mood-wed: #FCEFD9;
+  --dd-mood-thu: #FBE3C4;
+  --dd-mood-fri: #F9D3B4;
+  --dd-mood-sat: #2A4A3D;
+  --dd-mood-sun: #10291F;
+
+  /* Semantic */
+  --dd-bg:            var(--dd-sand-50);
+  --dd-surface:       var(--dd-white);
+  --dd-text:          var(--dd-canopy-900);
+  --dd-text-muted:    var(--dd-canopy-700);
+  --dd-divider:       var(--dd-ink-12);
+  --dd-board-frame:   var(--dd-canopy-900);
+  --dd-outline:       var(--dd-canopy-900);
+  --dd-action:        var(--dd-escape-500);
+  --dd-action-text:   var(--dd-canopy-900);
+  --dd-danger:        var(--dd-chomp-500);
+  --dd-danger-strong: var(--dd-chomp-700);
+  --dd-success:       var(--dd-mint-500);
+  --dd-focus:         var(--dd-pack-500);
+
+  /* Type */
+  --dd-font-display: "Lilita One", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+  --dd-font-ui: "Nunito", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --dd-text-display-xl: 40px; --dd-lh-display-xl: 44px;
+  --dd-text-display-l:  32px; --dd-lh-display-l:  36px;
+  --dd-text-display-m:  24px; --dd-lh-display-m:  28px;
+  --dd-text-title:      20px; --dd-lh-title:      26px;
+  --dd-text-body:       16px; --dd-lh-body:       24px;
+  --dd-text-label:      14px; --dd-lh-label:      20px;
+  --dd-text-caption:    12px; --dd-lh-caption:    16px;
+
+  /* Spacing */
+  --dd-space-1: 4px;  --dd-space-2: 8px;  --dd-space-3: 12px; --dd-space-4: 16px;
+  --dd-space-5: 20px; --dd-space-6: 24px; --dd-space-8: 32px; --dd-space-12: 48px;
+
+  /* Radius */
+  --dd-radius-slot: 10px;
+  --dd-radius-s:    12px;
+  --dd-radius-key:  14px;
+  --dd-radius-l:    16px;
+  --dd-radius-card: 20px;
+  --dd-radius-pill: 999px;
+
+  /* Borders & shadows (hard "sticker" shadows, no blur) */
+  --dd-stroke:        2px;
+  --dd-shadow-button: 0 4px 0 var(--dd-canopy-900);
+  --dd-shadow-key:    0 3px 0 var(--dd-canopy-900);
+  --dd-shadow-card:   0 6px 0 var(--dd-canopy-900);
+  --dd-shadow-board:  0 4px 0 rgba(16, 41, 31, 0.18);
+
+  /* Sizing */
+  --dd-tap-min: 44px;
+  --dd-slot:    44px;
+  --dd-key:     52px;
+
+  /* Motion */
+  --dd-dur-instant:   80ms;
+  --dd-dur-quick:     160ms;
+  --dd-dur-step:      400ms;
+  --dd-dur-step-fast: 120ms;
+  --dd-dur-card:      280ms;
+  --dd-dur-celebrate: 1200ms;
+  --dd-ease-out:   cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dd-ease-pop:   cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+/* Desktop display type scale (×1.25 at ≥ 768 px, §6.2) */
+@media (min-width: 768px) {
+  :root {
+    --dd-text-display-xl: 50px; --dd-lh-display-xl: 55px;
+    --dd-text-display-l:  40px; --dd-lh-display-l:  45px;
+    --dd-text-display-m:  30px; --dd-lh-display-m:  35px;
+  }
+}
+
+/* Weekday color moods (§11.6) — outer frame shifts while the 8x8 board stays daytime */
+[data-weekday="mon"] {
+  --dd-bg: var(--dd-mood-mon);
+}
+
+[data-weekday="tue"] {
+  --dd-bg: var(--dd-mood-tue);
+}
+
+[data-weekday="wed"] {
+  --dd-bg: var(--dd-mood-wed);
+}
+
+[data-weekday="thu"] {
+  --dd-bg: var(--dd-mood-thu);
+}
+
+[data-weekday="fri"] {
+  --dd-bg: var(--dd-mood-fri);
+}
+
+[data-weekday="sat"] {
+  --dd-bg:          var(--dd-mood-sat);
+  --dd-surface:     var(--dd-canopy-700);
+  --dd-text:        var(--dd-sand-50);
+  --dd-text-muted:  var(--dd-fern-200);
+  --dd-divider:     rgba(251, 246, 233, 0.12);
+  --dd-board-frame: var(--dd-sand-300);
+}
+
+[data-weekday="sun"] {
+  --dd-bg:          var(--dd-mood-sun);
+  --dd-surface:     var(--dd-canopy-700);
+  --dd-text:        var(--dd-sand-50);
+  --dd-text-muted:  var(--dd-fern-200);
+  --dd-divider:     rgba(251, 246, 233, 0.12);
+  --dd-board-frame: var(--dd-sand-300);
+}
+
+/* Dark mode (§5.8, §20.1) — only the outer frame changes; board ground tokens stay daytime */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --dd-bg:          var(--dd-canopy-900);
+    --dd-surface:     var(--dd-canopy-700);
+    --dd-text:        var(--dd-sand-50);
+    --dd-text-muted:  var(--dd-fern-200);
+    --dd-divider:     rgba(251, 246, 233, 0.12);
+    --dd-board-frame: var(--dd-sand-300);
+  }
+
+  [data-weekday="mon"],
+  [data-weekday="tue"],
+  [data-weekday="wed"],
+  [data-weekday="thu"],
+  [data-weekday="fri"] {
+    --dd-bg: var(--dd-canopy-900);
+  }
+}
+
+/* Reduced motion (§12.4, §20.1) */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dd-dur-card: 0ms;
+    --dd-dur-celebrate: 0ms;
+  }
+}

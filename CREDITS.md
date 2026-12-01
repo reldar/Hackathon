@@ -1,0 +1,23 @@
+# Credits & Licensing
+
+All third-party assets used in **Dino Dash** are listed below per [BRANDGUIDELINE.md](BRANDGUIDELINE.md) §19.3.
+
+## Third-Party Assets
+
+| Asset | Author | Source | License | Where Used |
+|---|---|---|---|---|
+| **Lilita One** | Juan Montoreano | https://fonts.google.com/specimen/Lilita+One | SIL Open Font License 1.1 | Self-hosted WOFF2 display typography (wordmark, park numbers, result banners, stat numbers) |
+| **Nunito** | Vernon Adams, Cyreal, Jacques Le Bailly | https://fonts.google.com/specimen/Nunito | SIL Open Font License 1.1 | Self-hosted WOFF2 UI and body typography (weights 600 and 800) |
+| **Lucide Icons** | Lucide Contributors | https://lucide.dev (`lucide-react`) | ISC License | 24x24 UI chrome icons rendered at 2.5 px stroke (`strokeWidth={2.5}`) |
+
+## Original Assets (100% Project-Authored)
+
+- **Sticker Park vectors:** All board tiles, character sprites (Ranger, Big Rex, Dot), vision patterns, custom 24x24 game icons (Hide, Bite Mark, Footprint Trail), and the reusable park splash scene (`assets/splash/dd_splash_park.svg`) are original geometric SVG/Canvas art created for Dino Dash.
+- **The Dash Print brand mark:** Original 8x8-grid geometric footprint mark (`assets/brand/dd_logo_mark.svg`) created for Dino Dash.
+- **Audio SFX:** 100% procedural Web Audio API synthesis (`src/client/audio/synth.ts`). Zero third-party audio files and 0 KB of audio assets are bundled.
+
+## Adding New Assets
+
+Record any new third-party asset in the table above immediately when you add it (name, author, source URL, license, and where it is used). Do not wait until submission.
+
+If any AI-assisted visual asset is ever approved to ship (beyond reference-only concepting), verify it has zero likeness to protected characters or logos (`BRANDGUIDELINE.md` §19) and add an entry for it in this file immediately.
