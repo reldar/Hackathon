@@ -14,6 +14,7 @@ import {
   reddit,
   redis,
 } from '@devvit/web/server';
+import { LEVELS } from '../shared/levels';
 import { createApp } from './app';
 
 export { createApp } from './app';
@@ -30,6 +31,7 @@ const app = createApp({
   redis,
   reddit,
   context,
+  levels: LEVELS,
 });
 
 serve({

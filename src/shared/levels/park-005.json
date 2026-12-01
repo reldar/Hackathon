@@ -1,0 +1,157 @@
+{
+  "parkNumber": 5,
+  "weekday": 4,
+  "par": 12,
+  "start": {
+    "x": 1,
+    "y": 1
+  },
+  "backpack": {
+    "x": 4,
+    "y": 3
+  },
+  "helipad": {
+    "x": 7,
+    "y": 0
+  },
+  "grid": [
+    [
+      "ground",
+      "rock",
+      "ground",
+      "rock",
+      "ground",
+      "rock",
+      "ground",
+      "helipad"
+    ],
+    [
+      "ground",
+      "start",
+      "ground",
+      "ground",
+      "fern",
+      "ground",
+      "ground",
+      "ground"
+    ],
+    [
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "fern"
+    ],
+    [
+      "rock",
+      "ground",
+      "rock",
+      "ground",
+      "backpack",
+      "fern",
+      "ground",
+      "ground"
+    ],
+    [
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "rock",
+      "ground",
+      "fern",
+      "ground"
+    ],
+    [
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground"
+    ],
+    [
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground"
+    ],
+    [
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground"
+    ]
+  ],
+  "dinos": [
+    {
+      "id": "rex-1",
+      "kind": "trex",
+      "name": "Big Rex",
+      "patrol": [
+        {
+          "x": 4,
+          "y": 2
+        },
+        {
+          "x": 5,
+          "y": 2
+        },
+        {
+          "x": 6,
+          "y": 2
+        },
+        {
+          "x": 5,
+          "y": 2
+        }
+      ],
+      "initialFacing": "R"
+    },
+    {
+      "id": "rex-2",
+      "kind": "trex",
+      "name": "Big Rex",
+      "patrol": [
+        {
+          "x": 6,
+          "y": 1
+        },
+        {
+          "x": 6,
+          "y": 0
+        },
+        {
+          "x": 6,
+          "y": 1
+        },
+        {
+          "x": 6,
+          "y": 2
+        },
+        {
+          "x": 6,
+          "y": 3
+        },
+        {
+          "x": 6,
+          "y": 2
+        }
+      ],
+      "initialFacing": "U"
+    }
+  ]
+}

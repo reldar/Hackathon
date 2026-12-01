@@ -7,6 +7,6 @@
     "outDir": "./dist/types/shared",
     "tsBuildInfoFile": "./dist/types/shared/tsconfig.tsbuildinfo"
   },
-  "include": ["src/shared/**/*"],
+  "include": ["src/shared/**/*", "src/shared/**/*.json"],
   "exclude": []
 }

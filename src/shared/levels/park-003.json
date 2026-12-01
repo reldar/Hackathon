@@ -1,0 +1,125 @@
+{
+  "parkNumber": 3,
+  "weekday": 2,
+  "par": 10,
+  "start": {
+    "x": 0,
+    "y": 2
+  },
+  "backpack": {
+    "x": 3,
+    "y": 1
+  },
+  "helipad": {
+    "x": 5,
+    "y": 2
+  },
+  "grid": [
+    [
+      "rock",
+      "ground",
+      "ground",
+      "fern",
+      "ground",
+      "ground",
+      "ground",
+      "ground"
+    ],
+    [
+      "ground",
+      "ground",
+      "ground",
+      "backpack",
+      "rock",
+      "twig",
+      "twig",
+      "ground"
+    ],
+    [
+      "start",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "helipad",
+      "ground",
+      "rock"
+    ],
+    [
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground"
+    ],
+    [
+      "ground",
+      "ground",
+      "rock",
+      "fern",
+      "ground",
+      "ground",
+      "ground",
+      "ground"
+    ],
+    [
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground"
+    ],
+    [
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground"
+    ],
+    [
+      "ground",
+      "rock",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground"
+    ]
+  ],
+  "dinos": [
+    {
+      "id": "raptor-1",
+      "kind": "raptor",
+      "name": "Dot",
+      "patrol": [
+        {
+          "x": 4,
+          "y": 3
+        },
+        {
+          "x": 3,
+          "y": 3
+        },
+        {
+          "x": 3,
+          "y": 2
+        },
+        {
+          "x": 4,
+          "y": 2
+        }
+      ],
+      "initialFacing": "L"
+    }
+  ]
+}

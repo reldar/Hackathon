@@ -14,6 +14,7 @@ All third-party assets used in **Dino Dash** are listed below per [BRANDGUIDELIN
 
 - **Sticker Park vectors:** All board tiles, character sprites (Ranger, Big Rex, Dot), vision patterns, custom 24x24 game icons (Hide, Bite Mark, Footprint Trail), and the reusable park splash scene (`assets/splash/dd_splash_park.svg`) are original geometric SVG/Canvas art created for Dino Dash.
 - **The Dash Print brand mark:** Original 8x8-grid geometric footprint mark (`assets/brand/dd_logo_mark.svg`) created for Dino Dash.
+- **Daily parks #001–#007 (`src/shared/levels/park-00N.json`):** AI-assisted. Layouts were produced by a seeded candidate generator written with Claude Code (Wave 3), then filtered and checked with the project's own BFS solver (`scripts/solver.ts`). Each shipped park must pass these checks: exact par within 14 steps, the no-dino shortest route gets caught, every dino changes the optimal route, and the weekday mechanic matters (fern on Tue/Fri, twig on Wed/Sat). No third-party level data was used. Human playtesting is still pending (human gate, Dec 4).
 - **Audio SFX:** 100% procedural Web Audio API synthesis (`src/client/audio/synth.ts`). Zero third-party audio files and 0 KB of audio assets are bundled.
 
 ## Adding New Assets

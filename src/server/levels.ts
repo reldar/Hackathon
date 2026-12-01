@@ -1,8 +1,8 @@
 /**
  * Dino Dash — Server Level Registry & Deterministic UTC Daily Selector (PRD R17–R19, R24, D9)
  *
- * Wave 3 (`M6`) swap point: replace `DEFAULT_LEVELS` with the 7+ hand-crafted levels
- * from `../shared/levels` via a 1-line import swap.
+ * Production passes the shipped parks (`../shared/levels`) via `createApp({ levels })` in `index.ts`.
+ * `DEFAULT_LEVELS` stays as the test/fallback pool for `createApp` when no levels are injected.
  */
 
 import {

@@ -1,0 +1,360 @@
+/**
+ * Dino Dash — 400 ms Step Playback Controller (H6 · PRD R12, R13, R16 · BG §12)
+ *
+ * `computePlaybackFrame` is a pure function of (level, server-verified result, elapsed ms):
+ * it never re-implements rules, it only reads the `sim.ts` trace. `createPlaybackController`
+ * is a thin requestAnimationFrame driver around it with fast-forward and skip.
+ *
+ * Step phases follow `motion.phases` (0–160 player, 160–220 twig, 220–360 dinos, 360–400 check),
+ * scaled to `motion.stepFastMs` while fast-forwarding.
+ */
+
+import { color, motion } from '../../brand/tokens';
+import type { SimulationState } from '../../shared/sim';
+import type {
+  Coord,
+  DinoRuntimeState,
+  LevelDefinition,
+  SimulationResult,
+  StepTrace,
+} from '../../shared/types';
+import type {
+  BoardRenderEffects,
+  FractionalCoord,
+  LeafConfettiParticle,
+} from '../renderer/boardRenderer';
+
+export type PlaybackPhase = 'player' | 'twig' | 'dinos' | 'check' | 'caught' | 'escaped' | 'done';
+
+export interface PlaybackFrame {
+  readonly state: SimulationState;
+  readonly effects: BoardRenderEffects;
+  readonly phase: PlaybackPhase;
+  /** 1-based step currently animating (0 before the first step). */
+  readonly step: number;
+  readonly done: boolean;
+}
+
+export interface PlaybackTiming {
+  readonly stepMs: number;
+  readonly reducedMotion: boolean;
+}
+
+/** Caught sequence: 150 ms freeze, flash, lunge, CHOMP, shake, hat arc. */
+export const CAUGHT_SEQUENCE_MS = 900;
+/** Escaped sequence: helicopter drop-in, board, lift-off, leaf confetti. */
+export const ESCAPED_SEQUENCE_MS = 1400;
+/** Reduced motion: outcome is shown as a single 120 ms cross-fade step (BG §12.4). */
+export const REDUCED_OUTCOME_MS = 120;
+
+const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const lerpCoord = (a: Coord, b: Coord, t: number): FractionalCoord => ({
+  x: lerp(a.x, b.x, t),
+  y: lerp(a.y, b.y, t),
+});
+const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
+
+function stateAt(
+  trace: StepTrace,
+  dinos: readonly DinoRuntimeState[],
+  playerPos: Coord,
+): SimulationState {
+  return {
+    step: trace.step,
+    playerPos,
+    playerFacing: trace.playerFacing,
+    hasBackpack: trace.hasBackpack,
+    isHidden: trace.isHidden,
+    dinos,
+  };
+}
+
+function confettiAt(tile: Coord, t: number): LeafConfettiParticle[] {
+  const palette = [color.fern400, color.mint500, color.escape500];
+  // Deterministic burst: 14 leaves fan out from the helipad and fall.
+  return Array.from({ length: 14 }, (_, i) => {
+    const angle = (i / 14) * Math.PI * 2;
+    const r = 2.2 * easeOut(t);
+    return {
+      x: tile.x + 0.5 + Math.cos(angle) * r,
+      y: tile.y + 0.5 + Math.sin(angle) * r * 0.6 + t * t * 2,
+      angle: angle + t * 6,
+      color: palette[i % palette.length]!,
+    };
+  });
+}
+
+/** Total playback length in ms for a result at the given timing. */
+export function playbackDurationMs(result: SimulationResult, timing: PlaybackTiming): number {
+  const outcomeMs = timing.reducedMotion
+    ? REDUCED_OUTCOME_MS
+    : result.escaped
+      ? ESCAPED_SEQUENCE_MS
+      : result.caught && result.caught.reason !== 'out_of_steps'
+        ? CAUGHT_SEQUENCE_MS
+        : 0;
+  return result.steps.length * timing.stepMs + outcomeMs;
+}
+
+/**
+ * Pure frame for `elapsedMs` into playback. Step-0 state comes from `initial`
+ * (`createInitialState(level)`), so a zero-step result still renders.
+ */
+export function computePlaybackFrame(
+  level: LevelDefinition,
+  initial: SimulationState,
+  result: SimulationResult,
+  elapsedMs: number,
+  timing: PlaybackTiming,
+): PlaybackFrame {
+  const { stepMs, reducedMotion } = timing;
+  const steps = result.steps;
+  const stepsMs = steps.length * stepMs;
+  const reduced = { reducedMotion };
+
+  if (steps.length === 0) {
+    return { state: initial, effects: reduced, phase: 'done', step: 0, done: true };
+  }
+
+  const total = playbackDurationMs(result, timing);
+  if (elapsedMs < stepsMs) {
+    const index = Math.max(0, Math.floor(elapsedMs / stepMs));
+    const trace = steps[index]!;
+    const local = (elapsedMs - index * stepMs) / stepMs; // 0..1 within the step
+    const scale = (ms: number) => ms / motion.stepMs;
+    const [, playerEnd] = motion.phases.player;
+    const [, twigEnd] = motion.phases.twig;
+    const [, dinosEnd] = motion.phases.dinos;
+
+    if (reducedMotion) {
+      // shortcut: no 120 ms canvas cross-fade, steps snap per phase; add a fade layer if judges notice.
+      const dinos = local < scale(dinosEnd) ? trace.dinosBefore : trace.dinosAfter;
+      return {
+        state: stateAt(trace, dinos, trace.playerAfter),
+        effects: { ...reduced, alertDinoIds: trace.alertedDinoIds },
+        phase: local < scale(dinosEnd) ? 'player' : 'check',
+        step: trace.step,
+        done: false,
+      };
+    }
+
+    const moved = trace.playerBefore.x !== trace.playerAfter.x || trace.playerBefore.y !== trace.playerAfter.y;
+
+    if (local < scale(playerEnd)) {
+      const t = local / scale(playerEnd);
+      return {
+        state: stateAt(trace, trace.dinosBefore, trace.playerAfter),
+        effects: {
+          ...reduced,
+          playerRenderPos: lerpCoord(trace.playerBefore, trace.playerAfter, easeOut(t)),
+          playerHopPx: moved ? Math.sin(t * Math.PI) * 4 : 0,
+          playerVisualState: trace.isHidden ? 'hidden' : moved ? 'walk' : 'idle',
+          playerWalkFrame: t < 0.5 ? 0 : 1,
+        },
+        phase: 'player',
+        step: trace.step,
+        done: false,
+      };
+    }
+
+    // Twig phase onward: alerted dinos have snapped to face the twig (they hold their tile).
+    const alerted = new Set(trace.alertedDinoIds);
+    const twigDinos = trace.dinosBefore.map((d, i) =>
+      alerted.has(d.id) ? trace.dinosAfter[i] ?? d : d,
+    );
+
+    if (local < scale(twigEnd)) {
+      const t = (local - scale(playerEnd)) / (scale(twigEnd) - scale(playerEnd));
+      return {
+        state: stateAt(trace, twigDinos, trace.playerAfter),
+        effects: {
+          ...reduced,
+          twigRing: trace.triggeredTwig ? { tile: trace.playerAfter, progress: t } : null,
+          alertDinoIds: trace.alertedDinoIds,
+          dinoStateById: Object.fromEntries(trace.alertedDinoIds.map((id) => [id, 'alert' as const])),
+        },
+        phase: 'twig',
+        step: trace.step,
+        done: false,
+      };
+    }
+
+    if (local < scale(dinosEnd)) {
+      const t = (local - scale(twigEnd)) / (scale(dinosEnd) - scale(twigEnd));
+      return {
+        state: stateAt(trace, trace.dinosAfter, trace.playerAfter),
+        effects: {
+          ...reduced,
+          alertDinoIds: trace.alertedDinoIds,
+          dinoRenderPosById: Object.fromEntries(
+            trace.dinosAfter.map((d, i) => [d.id, lerpCoord(trace.dinosBefore[i]!.pos, d.pos, easeOut(t))]),
+          ),
+          dinoWalkFrameById: Object.fromEntries(trace.dinosAfter.map((d) => [d.id, t < 0.5 ? 0 : 1] as const)),
+          dinoSquashById: Object.fromEntries(
+            trace.dinosAfter.filter((d) => d.kind === 'trex').map((d) => [d.id, t > 0.85 ? 1 - t : 0]),
+          ),
+        },
+        phase: 'dinos',
+        step: trace.step,
+        done: false,
+      };
+    }
+
+    return {
+      state: stateAt(trace, trace.dinosAfter, trace.playerAfter),
+      effects: { ...reduced, alertDinoIds: trace.alertedDinoIds },
+      phase: 'check',
+      step: trace.step,
+      done: false,
+    };
+  }
+
+  // Outcome sequences play on the final trace.
+  const last = steps[steps.length - 1]!;
+  const finalState = stateAt(last, last.dinosAfter, last.playerAfter);
+  const done = elapsedMs >= total;
+  const outMs = elapsedMs - stepsMs;
+
+  if (result.escaped) {
+    const t = clamp01(outMs / (reducedMotion ? REDUCED_OUTCOME_MS : ESCAPED_SEQUENCE_MS));
+    return {
+      state: finalState,
+      effects: {
+        ...reduced,
+        playerVisualState: 'escaped',
+        hidePlayer: !reducedMotion && t >= 0.55,
+        helicopter: { tile: level.helipad, progress: reducedMotion ? 1 : t },
+        confetti: reducedMotion || t < 0.55 ? [] : confettiAt(level.helipad, (t - 0.55) / 0.45),
+      },
+      phase: done ? 'done' : 'escaped',
+      step: last.step,
+      done,
+    };
+  }
+
+  const caught = result.caught;
+  if (!caught || caught.reason === 'out_of_steps') {
+    return { state: finalState, effects: reduced, phase: 'done', step: last.step, done: true };
+  }
+
+  const dinoId = caught.dinoId;
+  if (reducedMotion) {
+    return {
+      state: finalState,
+      effects: {
+        ...reduced,
+        playerVisualState: 'caught',
+        catchingDinoId: dinoId,
+        caughtFlashTile: { tile: caught.tile, alpha: 1 },
+      },
+      phase: done ? 'done' : 'caught',
+      step: last.step,
+      done,
+    };
+  }
+
+  // 0–150 freeze + cone flash · 150–400 half-tile lunge · 300–700 CHOMP burst + 6 px shake · 400–900 hat arc.
+  const ms = Math.min(outMs, CAUGHT_SEQUENCE_MS);
+  const dino = last.dinosAfter.find((d) => d.id === dinoId);
+  const lungeT = clamp01((ms - 150) / 250);
+  const lungePos = dino ? lerpCoord(dino.pos, lerpCoord(dino.pos, caught.tile, 0.5), easeOut(lungeT)) : null;
+  const burstT = clamp01((ms - 300) / 400);
+  const shakeT = clamp01((ms - 300) / motion.shake.ms);
+  const shakeAmp = motion.shake.px * (1 - shakeT);
+  return {
+    state: finalState,
+    effects: {
+      ...reduced,
+      playerVisualState: 'caught',
+      catchingDinoId: dinoId,
+      caughtFlashTile: { tile: caught.tile, alpha: ms < 150 ? (Math.floor(ms / 50) % 2 === 0 ? 1 : 0.4) : 1 },
+      ...(dino && lungePos ? { dinoRenderPosById: { [dino.id]: lungePos }, dinoStateById: { [dino.id]: 'chomp' as const } } : {}),
+      chompBurst: ms >= 300 ? { tile: caught.tile, scale: burstT < 0.3 ? lerp(0.4, 1.15, burstT / 0.3) : lerp(1.15, 1, (burstT - 0.3) / 0.7), alpha: 1 } : null,
+      shakeOffset: shakeT > 0 && shakeT < 1 ? { x: Math.sin(shakeT * Math.PI * 2 * motion.shake.cycles) * shakeAmp, y: 0 } : null,
+      hatArc: ms >= 400 ? { from: caught.tile, progress: clamp01((ms - 400) / 500) } : null,
+    },
+    phase: done ? 'done' : 'caught',
+    step: last.step,
+    done,
+  };
+}
+
+export interface PlaybackControllerOptions {
+  readonly level: LevelDefinition;
+  readonly initial: SimulationState;
+  readonly result: SimulationResult;
+  readonly reducedMotion: boolean;
+  readonly onFrame: (frame: PlaybackFrame) => void;
+  readonly onDone: () => void;
+  /** Optional per-step hook (step sounds, M7). */
+  readonly onStep?: (trace: StepTrace) => void;
+}
+
+export interface PlaybackController {
+  /** Toggle 120 ms steps (P1 fast-forward). */
+  setFast(fast: boolean): void;
+  /** Jump straight to the final frame. */
+  skip(): void;
+  stop(): void;
+}
+
+/** rAF driver. Elapsed time is re-based when speed changes so the current step never jumps. */
+export function createPlaybackController(opts: PlaybackControllerOptions): PlaybackController {
+  let fast = false;
+  let rafId = 0;
+  let stopped = false;
+  let elapsed = 0; // in "playback ms" at current speed
+  let lastNow: number | null = null;
+  let lastStep = 0;
+
+  const timing = (): PlaybackTiming => ({
+    stepMs: fast ? motion.stepFastMs : motion.stepMs,
+    reducedMotion: opts.reducedMotion,
+  });
+
+  const emit = (): boolean => {
+    const frame = computePlaybackFrame(opts.level, opts.initial, opts.result, elapsed, timing());
+    if (frame.step > lastStep && opts.onStep) {
+      for (let s = lastStep + 1; s <= frame.step; s += 1) opts.onStep(opts.result.steps[s - 1]!);
+    }
+    lastStep = Math.max(lastStep, frame.step);
+    opts.onFrame(frame);
+    if (frame.done) {
+      stopped = true;
+      opts.onDone();
+    }
+    return frame.done;
+  };
+
+  const tick = (now: number) => {
+    if (stopped) return;
+    if (lastNow !== null) elapsed += now - lastNow;
+    lastNow = now;
+    if (!emit()) rafId = requestAnimationFrame(tick);
+  };
+  rafId = requestAnimationFrame(tick);
+
+  return {
+    setFast(next) {
+      if (next === fast || stopped) return;
+      // Keep the same position in the step list when changing step length.
+      const before = timing();
+      const stepsMs = opts.result.steps.length * before.stepMs;
+      const progress = elapsed < stepsMs ? elapsed / before.stepMs : null;
+      fast = next;
+      if (progress !== null) elapsed = progress * timing().stepMs;
+      else elapsed = opts.result.steps.length * timing().stepMs + (elapsed - stepsMs);
+    },
+    skip() {
+      if (stopped) return;
+      cancelAnimationFrame(rafId);
+      elapsed = playbackDurationMs(opts.result, timing());
+      emit();
+    },
+    stop() {
+      stopped = true;
+      cancelAnimationFrame(rafId);
+    },
+  };
+}

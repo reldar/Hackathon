@@ -1,0 +1,141 @@
+{
+  "parkNumber": 1,
+  "weekday": 0,
+  "par": 9,
+  "start": {
+    "x": 3,
+    "y": 0
+  },
+  "backpack": {
+    "x": 1,
+    "y": 1
+  },
+  "helipad": {
+    "x": 2,
+    "y": 4
+  },
+  "grid": [
+    [
+      "ground",
+      "fern",
+      "ground",
+      "start",
+      "ground",
+      "ground",
+      "ground",
+      "ground"
+    ],
+    [
+      "ground",
+      "backpack",
+      "rock",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground"
+    ],
+    [
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground"
+    ],
+    [
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground"
+    ],
+    [
+      "ground",
+      "ground",
+      "helipad",
+      "ground",
+      "ground",
+      "rock",
+      "ground",
+      "ground"
+    ],
+    [
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground"
+    ],
+    [
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground"
+    ],
+    [
+      "rock",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground",
+      "ground"
+    ]
+  ],
+  "dinos": [
+    {
+      "id": "rex-1",
+      "kind": "trex",
+      "name": "Big Rex",
+      "patrol": [
+        {
+          "x": 4,
+          "y": 2
+        },
+        {
+          "x": 5,
+          "y": 2
+        },
+        {
+          "x": 4,
+          "y": 2
+        },
+        {
+          "x": 3,
+          "y": 2
+        },
+        {
+          "x": 2,
+          "y": 2
+        },
+        {
+          "x": 1,
+          "y": 2
+        },
+        {
+          "x": 2,
+          "y": 2
+        },
+        {
+          "x": 3,
+          "y": 2
+        }
+      ],
+      "initialFacing": "R"
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+import { formatStepCounter, MICROCOPY } from '../../brand/copy';
+import { MAX_STEPS, type Action } from '../../shared/types';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Flag, HideIcon, X } from './Icons';
+
+export interface TimelineProps {
+  readonly plan: readonly Action[];
+  readonly par: number;
+  /** Index of the slot being previewed/edited, or null. */
+  readonly selected: number | null;
+  /** Index of the step animating during Run, or null. */
+  readonly current: number | null;
+  /** Index of the step where the ranger was caught, or null. */
+  readonly caughtAt: number | null;
+  readonly disabled: boolean;
+  readonly onSelect: (index: number | null) => void;
+}
+
+const ACTION_LABEL: Record<Action, string> = { U: 'up', D: 'down', L: 'left', R: 'right', HIDE: 'hide' };
+
+export function ActionGlyph({ action, size = 24 }: { action: Action; size?: number }) {
+  switch (action) {
+    case 'U': return <ArrowUp size={size} />;
+    case 'D': return <ArrowDown size={size} />;
+    case 'L': return <ArrowLeft size={size} />;
+    case 'R': return <ArrowRight size={size} />;
+    case 'HIDE': return <HideIcon size={size} aria-hidden="true" />;
+  }
+}
+
+const TIMELINE_CSS = `
+  .dd-timeline { display: flex; flex-direction: column; gap: var(--dd-space-2); }
+  .dd-timeline-head { display: flex; justify-content: space-between; align-items: baseline;
+    font-weight: 800; font-size: var(--dd-text-label); line-height: var(--dd-lh-label); }
+  .dd-timeline-head p { margin: 0; }
+  .dd-counter { font-variant-numeric: tabular-nums; }
+  .dd-slots { list-style: none; margin: 0; padding: 0; display: grid;
+    grid-template-columns: repeat(7, 44px); gap: 6px; justify-content: center; }
+  @media (min-width: 600px) { .dd-slots { grid-template-columns: repeat(14, 44px); } }
+  .dd-slots li { position: relative; }
+  .dd-slot { width: 44px; height: 44px; padding: 0; border-radius: var(--dd-radius-slot);
+    display: inline-flex; align-items: center; justify-content: center; position: relative;
+    font-family: var(--dd-font-ui); font-size: var(--dd-text-caption); font-weight: 800;
+    background-color: transparent; color: var(--dd-ink-60); border: 2px dashed var(--dd-ink-12); }
+  .dd-slot-filled { background-color: var(--dd-white); color: var(--dd-canopy-900);
+    border: 2px solid var(--dd-outline); cursor: pointer; }
+  .dd-slot-selected { border: 3px solid var(--dd-pack-500);
+    background-color: color-mix(in srgb, var(--dd-pack-500) 12%, var(--dd-white)); }
+  .dd-slot-current { border: 3px solid var(--dd-escape-500); transform: scale(1.08); }
+  .dd-slot-caught { background-color: var(--dd-chomp-700); color: var(--dd-white); }
+  .dd-slot-caught .dd-slot-x { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .dd-slot:disabled { cursor: default; }
+  .dd-par-flag { position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center; pointer-events: none;
+    background-color: var(--dd-amber-400); color: var(--dd-canopy-900); border: 1.5px solid var(--dd-outline); }
+  @media (prefers-reduced-motion: reduce) { .dd-slot-current { transform: none; } }
+`;
+
+/** 14-slot plan timeline (R11, BG §10.4): 2×7 on phones, 1×14 from 600 px. */
+export function Timeline({ plan, par, selected, current, caughtAt, disabled, onSelect }: TimelineProps) {
+  return (
+    <section className="dd-timeline" aria-label={MICROCOPY.planLabel}>
+      <style>{TIMELINE_CSS}</style>
+      <div className="dd-timeline-head">
+        <p>{MICROCOPY.planLabel}</p>
+        <p className="dd-counter" aria-label={`${plan.length} of ${MAX_STEPS} steps planned`}>
+          {formatStepCounter(plan.length)}
+        </p>
+      </div>
+      <ol className="dd-slots">
+        {Array.from({ length: MAX_STEPS }, (_, i) => {
+          const action = plan[i];
+          const cls = [
+            'dd-slot',
+            action ? 'dd-slot-filled' : '',
+            selected === i ? 'dd-slot-selected' : '',
+            current === i ? 'dd-slot-current' : '',
+            caughtAt === i ? 'dd-slot-caught' : '',
+          ].join(' ');
+          return (
+            <li key={i}>
+              <button
+                type="button"
+                className={cls}
+                disabled={!action || disabled}
+                aria-pressed={selected === i}
+                aria-label={action ? `Step ${i + 1}: ${ACTION_LABEL[action]}${selected === i ? ', previewing' : ''}` : `Step ${i + 1}: empty`}
+                onClick={() => onSelect(selected === i ? null : i)}
+              >
+                {action ? <ActionGlyph action={action} /> : i + 1}
+                {caughtAt === i && <span className="dd-slot-x"><X size={28} /></span>}
+              </button>
+              {i + 1 === par && (
+                <span className="dd-par-flag" title={`Par ${par}`}><Flag size={11} aria-label={`Par ${par}`} /></span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}

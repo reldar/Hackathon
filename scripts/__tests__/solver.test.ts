@@ -736,3 +736,15 @@ describe('validateLevelsDirectory CLI behavior', () => {
     ).toBe(true);
   });
 });
+
+describe('shipped parks (M6)', () => {
+  it('every src/shared/levels park is solvable with exact declared par', async () => {
+    const { validateLevelsDirectory } = await import('../validate-levels');
+    const report = validateLevelsDirectory({ requireLevels: true, log: () => {}, error: () => {} });
+    expect(report.rows.map((r) => [r.filename, r.status, ...r.errors])).toEqual(
+      report.rows.map((r) => [r.filename, 'PASS']),
+    );
+    expect(report.rows.length).toBeGreaterThanOrEqual(7);
+    expect(report.exitCode).toBe(0);
+  });
+});

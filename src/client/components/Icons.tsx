@@ -8,6 +8,7 @@ import {
   Check as LucideCheck,
   Copy as LucideCopy,
   FastForward as LucideFastForward,
+  Flag as LucideFlag,
   Info as LucideInfo,
   MessageSquare as LucideMessageSquare,
   Play as LucidePlay,
@@ -311,3 +312,4 @@ export const VolumeX = wrapLucideIcon(LucideVolumeX, "VolumeX");
 export const Info = wrapLucideIcon(LucideInfo, "Info");
 export const Copy = wrapLucideIcon(LucideCopy, "Copy");
 export const Check = wrapLucideIcon(LucideCheck, "Check");
+export const Flag = wrapLucideIcon(LucideFlag, "Flag");
