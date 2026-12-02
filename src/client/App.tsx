@@ -360,27 +360,29 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const dismissToast = useCallback(() => setToast(null), []);
 
-  useEffect(() => {
-    let active = true;
-
+  const loadDaily = useCallback((isActive: () => boolean = () => true) => {
     fetch('/api/daily')
       .then(async (response) => {
         if (!response.ok) return null;
         return (await response.json()) as DailyStateResponse;
       })
       .then((data) => {
-        if (active && data?.level) {
+        if (isActive() && data?.level) {
           setDailyState(data);
         }
       })
       .catch(() => {
         // Silent fallback on first screen per BRANDGUIDELINE §11.3 / PRD N6.
       });
+  }, []);
 
+  useEffect(() => {
+    let active = true;
+    loadDaily(() => active);
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadDaily]);
 
   const daily = dailyState ?? OFFLINE_DAILY;
   const playing = practice ?? daily;
@@ -486,7 +488,7 @@ export function App() {
             />
           )}
           {screen === 'play' && (
-            <PlayScreen key={`${playing.level.parkNumber}-${playing.isPractice}`} daily={playing} onToast={setToast} />
+            <PlayScreen key={`${playing.level.parkNumber}-${playing.isPractice}`} daily={playing} onToast={setToast} onDayChanged={loadDaily} />
           )}
         </Suspense>
       </main>

@@ -40,6 +40,7 @@ import {
   selectDailyLevel,
 } from './levels';
 import {
+  DAILY_KEY_TTL_SECONDS,
   MAX_ATTEMPT_HISTORY,
   RUN_RATE_LIMIT_MAX_PER_MINUTE,
   RUN_RATE_LIMIT_WINDOW_SECONDS,
@@ -340,6 +341,22 @@ export function createApp(deps: AppDependencies): Hono {
       targetLevel = found;
     }
 
+    // A daily run loaded before UTC midnight but submitted after it: tell the client instead of
+    // silently filing it as practice.
+    if (
+      rawBody.isPractice === false &&
+      targetLevel.parkNumber !== todayLevel.parkNumber
+    ) {
+      return c.json<ApiErrorResponse>(
+        {
+          status: 'error',
+          code: 'DAY_CHANGED',
+          message: 'A new park just opened. Loading it now.',
+        },
+        409,
+      );
+    }
+
     const isPractice =
       rawBody.isPractice === true ||
       targetLevel.parkNumber !== todayLevel.parkNumber;
@@ -350,7 +367,8 @@ export function createApp(deps: AppDependencies): Hono {
 
     const username = await safeGetUsername(deps.reddit);
 
-    if (!isPractice) {
+    // Anonymous runs are never persisted, and a shared 'anon' bucket would throttle every logged-out player.
+    if (!isPractice && username) {
       const rateLimit = await checkRunRateLimit(
         deps.redis,
         username,
@@ -704,6 +722,35 @@ export function createApp(deps: AppDependencies): Hono {
       );
     }
 
+    // One Reddit comment per ranger per day: repeat taps get the clipboard fallback instead.
+    // incrBy (not SET NX) because its return value says unambiguously whether we were first.
+    // The counter holds only in-flight or successful posts: losers undo their +1, so a first post
+    // that Reddit rejects can't lock out retries for the rest of the day.
+    const sharedKey = `shared:${dayKey}:${username}`;
+    let alreadyShared = true; // until incrBy proves we're first: never risk a duplicate comment
+    try {
+      alreadyShared = (await deps.redis.incrBy(sharedKey, 1)) > 1;
+      if (alreadyShared) {
+        await deps.redis.incrBy(sharedKey, -1);
+      } else {
+        await deps.redis.expire(sharedKey, DAILY_KEY_TTL_SECONDS);
+      }
+    } catch {
+      // Keeps the last known answer: true unless the +1 already proved this is the first share.
+    }
+    if (alreadyShared) {
+      return c.json<ShareCommentResponse>(
+        {
+          posted: false,
+          canPostComment: false,
+          useClipboardFallback: true,
+          shareText,
+          message: 'Copied. Paste it in the comments.',
+        },
+        200,
+      );
+    }
+
     try {
       const comment = await deps.reddit.submitComment({
         id: postId as `t3_${string}`,
@@ -723,6 +770,12 @@ export function createApp(deps: AppDependencies): Hono {
         200,
       );
     } catch {
+      // Nothing was posted, so free today's share for another try.
+      try {
+        await deps.redis.incrBy(sharedKey, -1);
+      } catch {
+        // Worst case the ranger copies instead of posting today.
+      }
       return c.json<ShareCommentResponse>(
         {
           posted: false,

@@ -40,8 +40,8 @@ export interface ZMemberEntry {
 export interface RedisLike {
   get(key: string): Promise<string | undefined>;
   set(key: string, value: string): Promise<unknown>;
-  incrBy?(key: string, value: number): Promise<number>;
-  expire?(key: string, seconds: number): Promise<void>;
+  incrBy(key: string, value: number): Promise<number>;
+  expire(key: string, seconds: number): Promise<void>;
   zAdd(key: string, ...members: ZMemberEntry[]): Promise<number>;
   zRange(
     key: string,
@@ -54,6 +54,17 @@ export interface RedisLike {
   zCard(key: string): Promise<number>;
   hIncrBy(key: string, field: string, value: number): Promise<number>;
   hGetAll(key: string): Promise<Record<string, string>>;
+  watch(...keys: string[]): Promise<RedisTxLike>;
+}
+
+/** The subset of Devvit's `TxClientLike` used for optimistic (WATCH/MULTI/EXEC) transactions. */
+export interface RedisTxLike {
+  multi(): Promise<void>;
+  set(key: string, value: string): Promise<unknown>;
+  zAdd(key: string, ...members: ZMemberEntry[]): Promise<unknown>;
+  hIncrBy(key: string, field: string, value: number): Promise<unknown>;
+  /** Null or empty when a watched key changed and the transaction was aborted. */
+  exec(): Promise<unknown[] | null>;
 }
 
 export interface RedditLike {
@@ -89,6 +100,9 @@ export const SCORE_TIMESTAMP_DIVISOR = 1e15 as const;
 
 /** Bounded per-user daily attempt history stored in Redis (`best:{day}:{user}`). */
 export const MAX_ATTEMPT_HISTORY = 50 as const;
+export const RECORD_RUN_MAX_TX_ATTEMPTS = 5;
+/** Per-day keys outlive their UTC day, then clean themselves up. */
+export const DAILY_KEY_TTL_SECONDS = 8 * 86_400;
 
 /** Per-user `POST /api/run` rate-limit ceiling and window (fail-open on Redis error). */
 export const RUN_RATE_LIMIT_MAX_PER_MINUTE = 30 as const;
@@ -321,8 +335,7 @@ export interface RunRateLimitResult {
 
 /**
  * Lightweight per-user per-minute rate limit for `POST /api/run`.
- * Uses Devvit Redis `incrBy` + `expire` when available (with `get`+`set` fallback)
- * and fails OPEN if Redis errors so outages never block gameplay (N6).
+ * Uses Devvit Redis `incrBy` + `expire` and fails OPEN if Redis errors so outages never block gameplay (N6).
  */
 export async function checkRunRateLimit(
   redis: RedisLike,
@@ -340,17 +353,9 @@ export async function checkRunRateLimit(
   );
 
   try {
-    let count: number;
-    if (typeof redis.incrBy === 'function') {
-      count = await redis.incrBy(key, 1);
-      if (count === 1 && typeof redis.expire === 'function') {
-        await redis.expire(key, RUN_RATE_LIMIT_WINDOW_SECONDS * 2);
-      }
-    } else {
-      const raw = await redis.get(key);
-      const prev = raw !== undefined ? Number(raw) : 0;
-      count = (Number.isFinite(prev) && prev > 0 ? Math.trunc(prev) : 0) + 1;
-      await redis.set(key, String(count));
+    const count = await redis.incrBy(key, 1);
+    if (count === 1) {
+      await redis.expire(key, RUN_RATE_LIMIT_WINDOW_SECONDS * 2);
     }
 
     if (count > RUN_RATE_LIMIT_MAX_PER_MINUTE) {
@@ -533,136 +538,154 @@ export async function recordDailyRunInRedis(
   }
 
   try {
-    const [rawBest, rawStreak] = await Promise.all([
-      redis.get(bestKey(dayKey, username)),
-      redis.get(streakKey(username)),
-    ]);
+    const best = bestKey(dayKey, username);
+    // Optimistic transaction: concurrent runs (two tabs, rewind + re-run) retry instead of
+    // clobbering each other's attempts, best steps or leaderboard score.
+    for (let attempt = 0; attempt < RECORD_RUN_MAX_TX_ATTEMPTS; attempt += 1) {
+      const tx = await redis.watch(best);
+      const [rawBest, rawStreak] = await Promise.all([
+        redis.get(best),
+        redis.get(streakKey(username)),
+      ]);
 
-    const storedStreak = parseStreakRecord(rawStreak);
-    const prevParsed = rawBest
-      ? (JSON.parse(rawBest) as Partial<UserDailyProgress>)
-      : null;
-
-    const prevAttempts =
-      prevParsed &&
-      typeof prevParsed.attemptsCount === 'number' &&
-      Number.isFinite(prevParsed.attemptsCount)
-        ? Math.max(0, Math.trunc(prevParsed.attemptsCount))
-        : 0;
-    const prevCatches =
-      prevParsed &&
-      typeof prevParsed.catchesCount === 'number' &&
-      Number.isFinite(prevParsed.catchesCount)
-        ? Math.max(0, Math.trunc(prevParsed.catchesCount))
-        : 0;
-    const prevEscaped = Boolean(prevParsed?.escaped);
-    const prevBestSteps =
-      prevParsed &&
-      typeof prevParsed.bestSteps === 'number' &&
-      Number.isFinite(prevParsed.bestSteps)
-        ? Math.trunc(prevParsed.bestSteps)
+      const storedStreak = parseStreakRecord(rawStreak);
+      const prevParsed = rawBest
+        ? (JSON.parse(rawBest) as Partial<UserDailyProgress>)
         : null;
-    const prevRank =
-      prevParsed &&
-      typeof prevParsed.rank === 'number' &&
-      Number.isFinite(prevParsed.rank)
-        ? Math.trunc(prevParsed.rank)
-        : null;
-    const attemptHistory = sanitizeAttemptHistory(prevParsed?.attemptHistory);
-    const catchTiles = sanitizeCatchTiles(prevParsed?.catchTiles);
 
-    const attemptsCount = prevAttempts + 1;
-    let catchesCount = prevCatches;
-    let escaped = prevEscaped;
-    let bestSteps = prevBestSteps;
-    let rank = prevRank;
-    let streak = computeActiveStreak(storedStreak, dayKey, yesterdayKey);
-    let flairUpdated: boolean | undefined;
+      const prevAttempts =
+        prevParsed &&
+        typeof prevParsed.attemptsCount === 'number' &&
+        Number.isFinite(prevParsed.attemptsCount)
+          ? Math.max(0, Math.trunc(prevParsed.attemptsCount))
+          : 0;
+      const prevCatches =
+        prevParsed &&
+        typeof prevParsed.catchesCount === 'number' &&
+        Number.isFinite(prevParsed.catchesCount)
+          ? Math.max(0, Math.trunc(prevParsed.catchesCount))
+          : 0;
+      const prevEscaped = Boolean(prevParsed?.escaped);
+      const prevBestSteps =
+        prevParsed &&
+        typeof prevParsed.bestSteps === 'number' &&
+        Number.isFinite(prevParsed.bestSteps)
+          ? Math.trunc(prevParsed.bestSteps)
+          : null;
+      const prevRank =
+        prevParsed &&
+        typeof prevParsed.rank === 'number' &&
+        Number.isFinite(prevParsed.rank)
+          ? Math.trunc(prevParsed.rank)
+          : null;
+      const attemptHistory = sanitizeAttemptHistory(prevParsed?.attemptHistory);
+      const catchTiles = sanitizeCatchTiles(prevParsed?.catchTiles);
 
-    if (result.escaped) {
-      escaped = true;
-      attemptHistory.push('escaped');
+      const attemptsCount = prevAttempts + 1;
+      let catchesCount = prevCatches;
+      let escaped = prevEscaped;
+      let bestSteps = prevBestSteps;
+      let streak = computeActiveStreak(storedStreak, dayKey, yesterdayKey);
+      let newLeaderboardScore: number | null = null;
+      let nextStreakRecord: StreakRecord | null = null;
+      let newHeatTile: string | null = null;
 
-      const isNewOrImprovedBest =
-        bestSteps === null || result.stepsUsed < bestSteps;
-      if (isNewOrImprovedBest) {
-        bestSteps = result.stepsUsed;
-        const compositeScore = encodeLeaderboardScore(result.stepsUsed, nowMs);
-        await redis.zAdd(lbKey(dayKey), {
-          member: username,
-          score: compositeScore,
-        });
-      }
-
-      const nextStreak = computeNextEscapeStreak(
-        storedStreak,
-        dayKey,
-        yesterdayKey,
-      );
-      streak = nextStreak.count;
-      await redis.set(streakKey(username), JSON.stringify(nextStreak));
-
-      if (bestSteps !== null) {
-        const zRank = await redis.zRank(lbKey(dayKey), username);
-        rank = await computeCompetitionRank(redis, dayKey, bestSteps, zRank);
-      }
-
-      if (subredditName && subredditName.trim().length > 0) {
-        try {
-          await reddit.setUserFlair({
-            subredditName,
-            username,
-            text: `Escaped Park #${formatParkNumber(todayLevel.parkNumber)}`,
-          });
-          flairUpdated = true;
-        } catch {
-          flairUpdated = false;
+      if (result.escaped) {
+        escaped = true;
+        attemptHistory.push('escaped');
+        if (bestSteps === null || result.stepsUsed < bestSteps) {
+          bestSteps = result.stepsUsed;
+          newLeaderboardScore = encodeLeaderboardScore(result.stepsUsed, nowMs);
         }
+        nextStreakRecord = computeNextEscapeStreak(storedStreak, dayKey, yesterdayKey);
+        streak = nextStreakRecord.count;
       } else {
-        flairUpdated = false;
-      }
-    } else {
-      catchesCount += 1;
-      attemptHistory.push('caught');
-
-      if (result.caught && result.caught.reason !== 'out_of_steps') {
-        const caughtCoord = result.caught.tile;
-        // One count per ranger per tile per day: repeat runs can't flood the community heatmap.
-        if (!catchTiles.some((existing) => coordsEqual(existing, caughtCoord))) {
-          await redis.hIncrBy(heatKey(dayKey), toCoordKey(caughtCoord), 1);
-          catchTiles.push(caughtCoord);
+        catchesCount += 1;
+        attemptHistory.push('caught');
+        if (result.caught && result.caught.reason !== 'out_of_steps') {
+          const caughtCoord = result.caught.tile;
+          // One count per ranger per tile per day: repeat runs can't flood the community heatmap.
+          if (!catchTiles.some((existing) => coordsEqual(existing, caughtCoord))) {
+            newHeatTile = toCoordKey(caughtCoord);
+            catchTiles.push(caughtCoord);
+          }
         }
       }
 
+      const cappedAttemptHistory =
+        attemptHistory.length > MAX_ATTEMPT_HISTORY
+          ? attemptHistory.slice(-MAX_ATTEMPT_HISTORY)
+          : attemptHistory;
+
+      const storedProgress: UserDailyProgress = {
+        hasPlayedToday: true,
+        attemptsCount,
+        catchesCount,
+        escaped,
+        bestSteps,
+        // Rank is recomputed on every read; the stored value is only a fallback.
+        rank: prevRank,
+        streak,
+        attemptHistory: cappedAttemptHistory,
+        catchTiles,
+      };
+
+      await tx.multi();
+      await tx.set(best, JSON.stringify(storedProgress));
+      if (newLeaderboardScore !== null) {
+        await tx.zAdd(lbKey(dayKey), { member: username, score: newLeaderboardScore });
+      }
+      if (nextStreakRecord) {
+        await tx.set(streakKey(username), JSON.stringify(nextStreakRecord));
+      }
+      if (newHeatTile) {
+        await tx.hIncrBy(heatKey(dayKey), newHeatTile, 1);
+      }
+      // An aborted EXEC (watched key changed) may come back null/[] or throw: both mean retry.
+      const committed = await tx.exec().catch(() => null);
+      if (!committed || committed.length === 0) continue;
+
+      let rank = prevRank;
       if (escaped && bestSteps !== null) {
         const zRank = await redis.zRank(lbKey(dayKey), username);
         rank = await computeCompetitionRank(redis, dayKey, bestSteps, zRank);
       }
+
+      let flairUpdated: boolean | undefined;
+      // Flair once per day so repeat escapes don't keep replacing the user's flair. The marker is
+      // written only after Reddit accepts, so a failed attempt is retried on the next escape.
+      // If the marker can't be read, skip: never risk re-flairing.
+      const flairKey = `flair:${dayKey}:${username}`;
+      if (result.escaped && !(await redis.get(flairKey).catch(() => 'unknown'))) {
+        flairUpdated = false;
+        if (subredditName && subredditName.trim().length > 0) {
+          try {
+            await reddit.setUserFlair({
+              subredditName,
+              username,
+              text: `Escaped Park #${formatParkNumber(todayLevel.parkNumber)}`,
+            });
+            flairUpdated = true;
+          } catch {
+            flairUpdated = false;
+          }
+        }
+        if (flairUpdated) {
+          try {
+            await redis.set(flairKey, '1');
+            await redis.expire(flairKey, DAILY_KEY_TTL_SECONDS);
+          } catch {
+            // Marker lost: a later escape re-sends the same flair text, which is harmless.
+          }
+        }
+      }
+
+      return {
+        userProgress: { ...storedProgress, rank },
+        ...(flairUpdated !== undefined ? { flairUpdated } : {}),
+      };
     }
-
-    const cappedAttemptHistory =
-      attemptHistory.length > MAX_ATTEMPT_HISTORY
-        ? attemptHistory.slice(-MAX_ATTEMPT_HISTORY)
-        : attemptHistory;
-
-    const updatedProgress: UserDailyProgress = {
-      hasPlayedToday: true,
-      attemptsCount,
-      catchesCount,
-      escaped,
-      bestSteps,
-      rank,
-      streak,
-      attemptHistory: cappedAttemptHistory,
-      catchTiles,
-    };
-
-    await redis.set(bestKey(dayKey, username), JSON.stringify(updatedProgress));
-
-    return {
-      userProgress: updatedProgress,
-      ...(flairUpdated !== undefined ? { flairUpdated } : {}),
-    };
+    throw new Error('Run could not be recorded: too many concurrent updates');
   } catch {
     return {
       userProgress: synthesizeEphemeralProgress(result),

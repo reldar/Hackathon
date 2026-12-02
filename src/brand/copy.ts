@@ -77,6 +77,8 @@ export const MICROCOPY = {
   leaderboardTitle: "Today's best escapes",
   leaderboardEmpty: 'No escapes yet today. The dinosaurs are undefeated. For now.',
   leaderboardOfflineToast: 'The leaderboard is napping. Your run still counts.',
+  dayChangedToast: "A new park just opened. That run was for yesterday's.",
+  runMismatchToast: 'The park ranger saw that run differently. Showing the official result.',
 
   // Practice & streaks (BG §14.6)
   practiceBanner: "Practice · doesn't count for today's leaderboard",

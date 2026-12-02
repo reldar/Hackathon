@@ -32,6 +32,8 @@ import { BoardCanvas } from '../renderer/BoardCanvas';
 export interface PlayScreenProps {
   readonly daily: DailyStateResponse;
   readonly onToast: (message: string) => void;
+  /** Server rejected a daily run because UTC midnight passed since the park loaded. */
+  readonly onDayChanged?: () => void;
 }
 
 type Phase = 'plan' | 'run' | 'result';
@@ -72,7 +74,7 @@ function useShortScreen(): boolean {
 }
 
 /** Plan → preview → run → result → rewind loop (M2 · R10–R12, BG §10.3–10.4, §11.4). */
-export function PlayScreen({ daily, onToast }: PlayScreenProps) {
+export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
   const level = daily.level;
   const isPractice = daily.isPractice;
   const initial = useMemo(() => createInitialState(level), [level]);
@@ -186,12 +188,12 @@ export function PlayScreen({ daily, onToast }: PlayScreenProps) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ moves: plan, parkNumber: level.parkNumber, isPractice }),
     })
-      .then(async (r): Promise<{ ok: true; data: SubmitRunResponse } | { ok: false; message?: string }> => {
+      .then(async (r): Promise<{ ok: true; data: SubmitRunResponse } | { ok: false; message?: string; code?: string }> => {
         if (r.ok) return { ok: true, data: (await r.json()) as SubmitRunResponse };
-        const err = (await r.json().catch(() => null)) as { message?: string } | null;
-        return { ok: false, ...(err?.message ? { message: err.message } : {}) };
+        const err = (await r.json().catch(() => null)) as { message?: string; code?: string } | null;
+        return { ok: false, ...(err?.message ? { message: err.message } : {}), ...(err?.code ? { code: err.code } : {}) };
       })
-      .catch((): { ok: false; message?: string } => ({ ok: false }));
+      .catch((): { ok: false; message?: string; code?: string } => ({ ok: false }));
 
     setSelected(null);
     setMessage(null);
@@ -218,8 +220,21 @@ export function PlayScreen({ daily, onToast }: PlayScreenProps) {
         skippingRef.current = false;
         soundEngine.playOutcome(local, level.par);
         void submitted.then((outcome) => {
+          if (!outcome.ok && outcome.code === 'DAY_CHANGED') {
+            // Run was not recorded; back to planning while the new park loads (remounts this screen).
+            onToast(MICROCOPY.dayChangedToast);
+            setFrame(null);
+            setResult(null);
+            setPhase('plan');
+            onDayChanged?.();
+            return;
+          }
           if (outcome.ok) {
             setProgress(outcome.data.userProgress);
+            if (outcome.data.result.escaped !== local.escaped || outcome.data.isPractice !== isPractice) {
+              onToast(MICROCOPY.runMismatchToast);
+              setResult(outcome.data.result);
+            }
           } else if (!isPractice) {
             onToast(outcome.message ?? MICROCOPY.leaderboardOfflineToast);
           }
@@ -229,7 +244,7 @@ export function PlayScreen({ daily, onToast }: PlayScreenProps) {
         });
       },
     });
-  }, [phase, plan, level, initial, isPractice, onToast, cancelRewind]);
+  }, [phase, plan, level, initial, isPractice, onToast, onDayChanged, cancelRewind]);
 
   const rewind = useCallback(() => {
     controllerRef.current?.stop();

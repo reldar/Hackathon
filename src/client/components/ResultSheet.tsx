@@ -82,7 +82,8 @@ export function ResultSheet({
     ? pickEscapedMessage({
         steps: result.stepsUsed,
         par: level.par,
-        catchesToday: progress?.catchesCount,
+        // Practice progress from the server is the daily one: its catch count isn't this park's.
+        ...(!isPractice ? { catchesToday: progress?.catchesCount } : {}),
         isFirstRunToday: attemptNumber === 1,
       })
     : null;

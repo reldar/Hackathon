@@ -1,0 +1,255 @@
+# Dino Dash — Improvement Backlog
+
+Source: full-repo audit on 2026-12-01 (commit `75f24f7`). All 135 tests pass, typecheck clean,
+all 7 parks solver-verified. The issues below were confirmed by running the real `createApp()`
+against an in-memory Redis fake with random latency (scenario results quoted as **Evidence**).
+
+Work top to bottom. Each item lists where, what is wrong, the smallest fix, and how to know it is done.
+Line numbers refer to commit `75f24f7`.
+
+---
+
+## Step 1 — Data loss (fix first) — ✅ DONE 2026-12-01
+
+All three fixed; each "done when" test is in `server.test.ts` (`Step 1 data-loss fixes`). The tests fail
+on `75f24f7` and pass now.
+
+### Review log (independent review, 2026-12-01)
+- **Round 1:** Items 1 and 3 accepted. Item 2 sent back: an aborted `exec()` was only retried if it
+  returned null/`[]`. If Devvit *throws* instead, the run fell into the outer `catch` and was silently
+  lost (scenario with a throwing `exec`: `attemptsCount` wrong in 50/50 again).
+- **Round 2:** Fixed with `await tx.exec().catch(() => null)`, and the concurrency test now runs both
+  ways via `it.each` (aborted exec returns null / throws). Re-verified:
+  - `npx vitest run` → 139/139 pass; `npx tsc --build --force` → clean.
+  - Scenario script (real `createApp()`, fake Redis with 0–20 ms random latency, 3 concurrent runs × 50 trials):
+    `exec` returns `[]` on conflict → 0/50 wrong (140 aborts retried); `exec` throws → 0/50 wrong (147 aborts retried).
+  - Midnight rollover → `409 DAY_CHANGED`, nothing written. 35 anonymous runs/min → all 200.
+- **Verdict:** Step 1 meets every "done when". Changes are **not committed yet**.
+- **Not verified:** the client side of `DAY_CHANGED` (toast → refetch → remount) was reviewed by reading
+  the code only. There are no `PlayScreen` tests and `devvit playtest` needs a Reddit login.
+
+### Step 1 follow-ups (non-blocking, no data loss — pick up with Step 4/5)
+- **a. Transaction left open on corrupt data:** if `JSON.parse` of the stored progress throws between
+  `watch()` and `exec()`, the transaction is never closed (Devvit times it out). Call `tx.unwatch()` /
+  `tx.discard()` in that path. `src/server/storage.ts` (`recordDailyRunInRedis` loop).
+- **b. Stuck after a failed refetch:** if `/api/daily` fails after `DAY_CHANGED`, the player stays on
+  the old park and gets the "new park" toast on every run until they reload. `src/client/App.tsx` (`loadDaily`).
+- **c. Rollover is detected by park number, not by day:** this works only because consecutive days never
+  share a park (7-park cycle). Sending `dayKey` with the run and comparing it is exact. Same root: a run
+  with `isPractice` left out is still silently filed as practice (scenario S3b → 200, `isPractice=true`).
+  The current client always sends `isPractice`, so no live impact.
+- **d. Heatmap/leaderboard over midnight:** a tab left open past midnight still fetches the *new* day's
+  heatmap and leaderboard and draws them on the old board. Step 1 fixed only the run path.
+  `src/client/screens/PlayScreen.tsx` (`openHeatmap`), `src/client/components/LeaderboardSheet.tsx`.
+
+### 1. ✅ Run finished after UTC midnight is silently dropped
+- **Status:** Done. Server returns `409 DAY_CHANGED`; `PlayScreen` shows a toast, goes back to planning
+  and calls `onDayChanged`, which makes `App` refetch `/api/daily` (the new park number remounts the screen).
+  It also shows a toast and the server's result if the server's `escaped`/`isPractice` differs from the local run.
+- **Where:** `src/server/app.ts:343-349`, `src/client/screens/PlayScreen.tsx:219-228`
+- **Problem:** Client always sends the `parkNumber` it loaded. After midnight that no longer equals
+  today's park, so the server quietly treats the run as practice and saves nothing. The client ignores
+  `isPractice` / `result` in the response and still shows "Escaped!".
+- **Evidence:** Loaded park #2 at 23:59:30, escaped at 00:00:20 → `isPractice=true`, 0 leaderboard
+  entries, no streak written.
+- **Fix:** In `/api/run`, if `rawBody.isPractice === false` and `parkNumber !== todayLevel.parkNumber`,
+  return `409 { code: 'DAY_CHANGED' }`. Client: on 409 show a toast ("A new park just opened") and
+  refetch `/api/daily`. Also toast if server `result.escaped` or `isPractice` differs from the local result.
+- **Done when:** a test that loads at 23:59:30 and submits at 00:00:20 gets `DAY_CHANGED`.
+
+### 2. ✅ Simultaneous runs corrupt progress and leaderboard
+- **Status:** Done. `recordDailyRunInRedis` does `watch(best)` → read → `multi` → set best/streak + zAdd +
+  hIncrBy → `exec`, with up to 5 retries. Rank and flair run after the commit. `RedisLike.watch` / `RedisTxLike` added.
+  Test: 3 concurrent runs × 10 trials with random Redis latency, run twice: once with an aborted `exec()`
+  returning null and once with it throwing. Both count as "retry" (`tx.exec().catch(() => null)`), so it
+  doesn't matter which one Devvit does.
+- **Where:** `src/server/storage.ts:536-660` (`recordDailyRunInRedis`)
+- **Problem:** Read-modify-write of `best:{day}:{user}` with no transaction; `zAdd` overwrites the score
+  unconditionally. Triggered by two tabs, or rewind + re-run on slow network.
+- **Evidence:** 3 concurrent runs × 50 trials → `attemptsCount` wrong in 50/50; leaderboard steps ≠
+  stored best in 9/50.
+- **Fix:** Use Devvit `redis.watch(bestKey)` → `multi()` → `exec()`, retry when `exec` returns null
+  (all available in `@devvit/redis`). Extend `RedisLike` accordingly.
+- **Done when:** a test firing 3 runs via `Promise.all` ends with `attemptsCount === 3` and
+  `floor(lb score) === bestSteps`.
+
+### 3. ✅ All logged-out players share one rate-limit bucket
+- **Status:** Done (`if (!isPractice && username)`).
+- **Where:** `src/server/storage.ts:335`, `src/server/app.ts:353`
+- **Problem:** `username === null` → key `ratelimit:run:anon:*`, shared by everyone logged out.
+- **Evidence:** 31st anonymous run (from anyone) got 429.
+- **Fix:** `if (!isPractice && username)` at `app.ts:353`. Anonymous runs are never persisted anyway.
+- **Done when:** 35 anonymous runs in one minute all return 200.
+
+---
+
+## Step 2 — Player-facing annoyances — ✅ DONE 2026-12-01
+
+Tests in `server.test.ts` (`Step 2 player-facing fixes`). The share and flair tests fail without the fix.
+142/142 tests pass, typecheck clean, build OK.
+
+### Review log (independent review, 2026-12-01)
+- `npx vitest run` → 142/142 pass; `npx tsc --build --force` → clean.
+- Scenario script (real `createApp()`, fake Redis with random latency):
+  - 3 share calls in a row → 1 comment. **3 simultaneous share taps → 1 comment** (`posted` = false,false,true).
+  - Redis down during share → clipboard fallback, 0 comments (fails safe).
+  - 3 escapes on the same day → `setUserFlair` called once.
+- **Verdict:** Items 4, 5, 6 meet their "done when". Accepted. Changes are **not committed yet**.
+- Item 6 checked by reading the code only (no component tests).
+- **Round 2 (follow-ups e–h), 2026-12-01:** All four accepted.
+  - `npx vitest run` → 145/145 pass (new: `(e)`, `(g)`, `(h)` tests); `npx tsc --build --force` → clean (enforces f).
+  - Scenario S5d (tap 1 rejected by Reddit while tap 2 overlaps), which failed in round 1, now passes:
+    retry `posted=true`, counter `1`. Regression re-run: 3 simultaneous taps → 1 comment; Redis down → clipboard,
+    0 comments; 3 escapes → flair once; Step 1 scenarios (rollover 409, concurrent runs 0/50 wrong both
+    `exec` modes, anonymous 35/35 → 200) unchanged.
+  - Code review: share counter logic checked against every interleaving of 2 taps + 1 failure: at most one
+    comment can be posted, and a failed post always frees the slot. The flair marker approach (instead of a
+    flag in the progress record) is the right call: it keeps the run transaction from item 2 intact.
+  - Known limits (accepted, no action): (1) if Reddit errors *after* actually posting the comment (timeout),
+    the slot is freed and a retry posts a second comment; this was already true before Step 2. (2) If the `-1`
+    after a losing tap fails, that day is clipboard-only (needs two Redis failures in a row).
+
+### Step 2 follow-ups (non-blocking) — ✅ ALL DONE 2026-12-01
+Tests in `server.test.ts` (`Step 2 follow-ups`). Tests e and g fail on the previous code; h guards a path that
+already worked; f is enforced by the typecheck. 145/145 tests pass, typecheck clean, build OK. Not committed.
+- **e. Share can get stuck for the day (rare):** if Reddit rejects tap 1 while tap 2 is in flight (two tabs),
+  tap 2 increments the counter to 2 and never decrements it, so tap 1's `-1` leaves it at 1 and every later
+  retry that day gets the clipboard fallback. **Evidence:** scenario S5d → retry `posted=false`, counter `2`.
+  **Fix (1 line):** also `incrBy(sharedKey, -1)` in the `alreadyShared` branch (only when the `+1` succeeded),
+  so the counter only counts in-flight or successful posts. `src/server/app.ts` (share-comment handler).
+  ✅ **Done** as suggested. Test: tap 1's comment is rejected after 20 ms while tap 2 overlaps → counter
+  ends at `0` and a retry posts. Remaining edge: if the `-1` itself fails (Redis error right after a
+  successful `+1`), the counter stays high for the day → clipboard only. Needs two failures in a row.
+- **f. Share guard silently off without `incrBy`:** `incrBy` is optional on `RedisLike`, and
+  `incrBy?.(...) ?? 1` treats "missing" as "first share", so every tap posts. Real Devvit Redis has `incrBy`,
+  so no live impact. Make `incrBy`/`expire` required on `RedisLike` and drop the `?.`.
+  ✅ **Done.** Both are required; all `?.` removed. That made the `get`+`set` fallback in `checkRunRateLimit`
+  dead code, so it is deleted (~8 lines).
+- **g. Flair failure is not retried:** if `setUserFlair` fails on the day's first escape (Reddit hiccup),
+  later escapes skip it (`prevEscaped` is now true), so no flair that day. Acceptable; to fix, store a
+  `flairSet` flag in the progress record and retry while it's false.
+  ✅ **Done, differently:** not a flag in the progress record. Writing it after the Reddit call would be a
+  second write outside the run transaction, which brings back the item-2 race. Instead a separate marker
+  key `flair:{day}:{user}` is written only after `setUserFlair` succeeds (expires after 8 days). Escapes call
+  flair while the marker is missing. If the marker can't be read, flair is skipped (never re-flair on doubt).
+  Trade-off: two *simultaneous* first escapes can both call `setUserFlair` with the same text (harmless,
+  idempotent), and each escape costs one extra `get`. Test: flair fails on escape 1 → set on escape 2 → none on escape 3.
+- **h. Missing test:** no test for the Redis-down share path (should return clipboard fallback, 0 comments).
+  ✅ **Done:** `incrBy` mocked to reject → 200, `posted: false`, `useClipboardFallback: true`, 0 comments.
+
+### 4. ✅ Share button posts a new Reddit comment on every tap
+- **Status:** Done, but with `incrBy` on `shared:{day}:{user}` instead of `SET NX`: `incrBy` returns 1 only to
+  the first caller, while what Devvit's `set(..., { nx })` returns when the key exists is undocumented. Key
+  expires after 8 days. If Reddit rejects the comment the counter is decremented, so a retry can still post.
+  If Redis errors, the call falls back to the clipboard (never risks a duplicate). No client change needed:
+  `ShareButton` already copies when `posted: false`.
+- **Where:** `src/server/app.ts:707-712`
+- **Evidence:** 3 calls → 3 comments.
+- **Fix:** Before `submitComment`, `redis.set('shared:'+dayKey+':'+username, '1', { nx: true })`
+  (`SetOptions.nx` exists in `@devvit/redis`). If the key already existed, return the clipboard fallback
+  instead of posting. Add an expiry (~8 days).
+- **Done when:** second share call the same day returns `posted: false`, `useClipboardFallback: true`.
+
+### 5. ✅ User flair overwritten on every escape
+- **Status:** Done: flair once per day; repeat escapes leave `flairUpdated` out of the response. (Was `!prevEscaped`;
+  follow-up g replaced it with a `flair:{day}:{user}` marker so a failed flair is retried.)
+  **Still open (team decision):** whether to set flair at all when the user already has custom flair.
+- **Where:** `src/server/storage.ts:610-623`
+- **Evidence:** 3 escapes same day → 3 `setUserFlair` calls; replaces the user's own flair.
+- **Fix:** Only call when `!prevEscaped` (once per day). Team decision: whether to overwrite custom flair at all.
+- **Done when:** repeat escapes on the same day make 0 extra flair calls.
+
+### 6. ✅ Practice escape message uses today's daily catch count
+- **Status:** Done in `ResultSheet.tsx` (`catchesToday` passed only when `!isPractice`). No test: there is no
+  DOM/component test setup; the change is a one-line conditional.
+- **Where:** `src/client/screens/PlayScreen.tsx:222` → `src/client/components/ResultSheet.tsx:76-83`
+- **Problem:** In practice, `progress` is the daily progress, so "5+ catches" copy shows on a first-try
+  archive escape.
+- **Fix:** Pass `catchesToday` to `pickEscapedMessage` only when `!isPractice`.
+
+---
+
+## Step 3 — Fairness (before a real public launch; fine for hackathon judging)
+
+### 7. Tomorrow's daily is playable in today's archive
+- **Where:** `src/server/levels.ts:174-221` (`getArchiveParks`), `selectDailyLevel` (cycles 7 parks)
+- **Problem:** With a 7-park weekly cycle every park is always in the archive. Players can rehearse
+  tomorrow's park; since nearly everyone hits par, ties go to earliest finish, so rehearsing + submitting
+  at 00:00:01 UTC wins #1. Archive also labels parks with dates before launch.
+- **Evidence:** Tomorrow's park #3 listed in today's archive with dayKey `2026-11-25`.
+- **Fix:** Stop cycling. Index parks by days since `DAILY_EPOCH_UTC_MS`; archive = only parks whose
+  day already passed. Requires authoring new parks before day 8.
+
+---
+
+## Step 4 — Scale and reliability
+
+### 8. Rank calculation pulls the whole faster part of the leaderboard
+- **Where:** `src/server/storage.ts:181-206` (`computeCompetitionRank`), called from
+  `safeReadUserProgress` (every `/daily`, `/heatmap`, `/share-comment`, practice run) and `app.ts:472`
+- **Evidence:** 5000 players at par, one slower player → 5000 rows fetched per request. Hard cap 100,000
+  makes ranks wrong beyond that.
+- **Fix:** `zRange(lb, steps, steps + 0.999, { by: 'score', limit: { offset: 0, count: 1 } })` to get the
+  first member with equal steps; its `zRank` = number strictly better; rank = that + 1. (An escaped user
+  is always in that range themselves, so the lookup never comes back empty.) Two small calls. `/api/heatmap` only needs `catchTiles` —
+  skip rank there.
+
+### 9. Daily Redis keys never expire
+- **Where:** `src/server/storage.ts:591, 603, 632, 660`
+- **Problem:** `lb:{day}`, `heat:{day}`, `best:{day}:{user}` grow forever; Devvit Redis has per-install limits.
+- **Fix:** `expire(key, 8 * 86400)` after each write (`expire` already on `RedisLike`). Streak key can stay.
+  Note: the `best`/`lb`/`heat` writes now go through the run transaction (item 2), so add `expire` to
+  `RedisTxLike` and queue it there. The `shared:` and `flair:` keys (item 4, follow-up g) already expire, using
+  `DAILY_KEY_TTL_SECONDS` (8 days) exported from `storage.ts`: reuse it here.
+
+### 10. No automatic daily post; old posts show the wrong park
+- **Where:** `src/server/app.ts:128-138`, `devvit.json`
+- **Problem:** Posts are only created via mod menu or on install. Every post always serves *today's*
+  park, so last week's "#002 · Can you escape in 10?" post now shows a different park.
+- **Fix:** Add a Devvit `scheduler` cron (00:00 UTC) that calls `createDailyInteractivePost`. Either
+  store `post:{postId} → dayKey` at creation and serve that day's park, or use a generic post title.
+
+### 11. Leaderboard makes 10 Reddit avatar calls per open
+- **Where:** `src/server/app.ts:437-455`
+- **Fix:** On escape, store the snoovatar URL in hash `avatars:{day}`; leaderboard reads it with one `hGetAll`.
+
+### 12. Rewinding mid-animation discards the server response
+- **Where:** `src/client/screens/PlayScreen.tsx:217-229, 234-236`
+- **Problem:** `submitted.then(...)` only runs inside `onDone`; rewind stops the controller so `onDone`
+  never fires. Server recorded the run but client `attempts`, `hasRun` (heatmap unlock), streak and rank stay stale.
+- **Fix:** Attach `submitted.then(setProgress / setAttempts / setHasRun / error toast)` right after the
+  fetch; keep only `setPhase('result')` (awaiting `submitted`) in `onDone`.
+
+---
+
+## Step 5 — Tests and cleanup
+
+### 13. Add missing tests
+- ✅ Done as part of Step 1 (midnight rollover + concurrent runs).
+- Midnight rollover (item 1) and concurrent runs (item 2) in `src/server/__tests__/server.test.ts`.
+  Current tests freeze time at one instant and submit sequentially, so both bugs pass today.
+
+### 14. Delete duplicate test-only parks (~90 lines)
+- **Where:** `src/server/levels.ts:29-106` (`STARTER_PARK`, `STARTER_PARK_2`, `DEFAULT_LEVELS`),
+  re-exports in `src/server/index.ts:20-28`, `server.test.ts:27-29, 293, 337+`
+- **Problem:** `STARTER_PARK` (par 10) ≠ shipped `park-001.json` (par 9). Server tests validate parks
+  players never see.
+- **Fix:** Default to `LEVELS` from `src/shared/levels`; rewrite test move sequences using the shortest
+  paths from `npm run validate-levels`.
+
+### 15. Small hardening
+- Request size limit: `app.use('/api/*', bodyLimit({ maxSize: 4096 }))` from `hono/body-limit`
+  (5 MB body is currently parsed fully before rejection).
+- Drop source maps from the upload build (`dist/server/index.cjs.map` 6.3 MB, `dist/client/default.js.map` 1.2 MB).
+
+---
+
+## Verified OK (no action needed)
+- Shared sim is deterministic; server re-simulation matches client; 14-day rotation escapes at par daily.
+- Anti-tamper: 15 moves, forbidden keys (`score` etc.), `__proto__`, bad actions, non-integer/unknown
+  park numbers, non-boolean `isPractice`, array bodies and broken JSON all correctly rejected (400/404).
+- Idle canvas loop is capped at ~30 fps and stops when the tab is hidden.
+
+## Not verified
+- `devvit playtest` (needs Reddit login): real Reddit/Redis APIs and real browser UI were not exercised.
+- Renderer, sprites, audio and brand modules only skimmed; no accessibility audit.

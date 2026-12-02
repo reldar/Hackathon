@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createInitialState, simulateRun, simulateStep } from '../../shared/sim';
 import { hasShareSpoilers } from '../../shared/shareFormat';
 import {
@@ -33,6 +33,7 @@ import {
 import type {
   RedditLike,
   RedisLike,
+  RedisTxLike,
   ServerContextLike,
   ZMemberEntry,
   ZRangeByOptions,
@@ -48,6 +49,15 @@ class InMemoryRedis implements RedisLike {
   public readonly zsets = new Map<string, Map<string, number>>();
   public shouldFail = false;
   public writeOpsCount = 0;
+  /** Random 0–3 ms delay on reads so concurrent requests genuinely interleave. */
+  public jitter = false;
+  /** Make an aborted exec() throw instead of returning null (both are possible Devvit behaviours). */
+  public throwOnConflict = false;
+  private readonly versions = new Map<string, number>();
+
+  private bump(key: string): void {
+    this.versions.set(key, (this.versions.get(key) ?? 0) + 1);
+  }
 
   private guard(): void {
     if (this.shouldFail) {
@@ -69,12 +79,14 @@ class InMemoryRedis implements RedisLike {
 
   async get(key: string): Promise<string | undefined> {
     this.guard();
+    if (this.jitter) await new Promise((r) => setTimeout(r, Math.random() * 3));
     return this.strings.get(key);
   }
 
   async set(key: string, value: string): Promise<string> {
     this.guard();
     this.writeOpsCount += 1;
+    this.bump(key);
     this.strings.set(key, value);
     return 'OK';
   }
@@ -82,6 +94,7 @@ class InMemoryRedis implements RedisLike {
   async incrBy(key: string, value: number): Promise<number> {
     this.guard();
     this.writeOpsCount += 1;
+    this.bump(key);
     const prev = Number(this.strings.get(key) ?? '0');
     const next = (Number.isFinite(prev) ? Math.trunc(prev) : 0) + value;
     this.strings.set(key, String(next));
@@ -95,6 +108,7 @@ class InMemoryRedis implements RedisLike {
   async zAdd(key: string, ...members: ZMemberEntry[]): Promise<number> {
     this.guard();
     this.writeOpsCount += 1;
+    this.bump(key);
     let zset = this.zsets.get(key);
     if (!zset) {
       zset = new Map<string, number>();
@@ -179,6 +193,7 @@ class InMemoryRedis implements RedisLike {
   async hIncrBy(key: string, field: string, value: number): Promise<number> {
     this.guard();
     this.writeOpsCount += 1;
+    this.bump(key);
     let hash = this.hashes.get(key);
     if (!hash) {
       hash = new Map<string, number>();
@@ -198,6 +213,28 @@ class InMemoryRedis implements RedisLike {
       out[field] = String(num);
     }
     return out;
+  }
+
+  /** WATCH/MULTI/EXEC: exec aborts with null if any watched key was written since watch(). */
+  async watch(...keys: string[]): Promise<RedisTxLike> {
+    this.guard();
+    const snapshot = keys.map((k) => [k, this.versions.get(k) ?? 0] as const);
+    const queue: Array<() => Promise<unknown>> = [];
+    return {
+      multi: async () => {},
+      set: async (k, v) => { queue.push(() => this.set(k, v)); },
+      zAdd: async (k, ...m) => { queue.push(() => this.zAdd(k, ...m)); },
+      hIncrBy: async (k, f, v) => { queue.push(() => this.hIncrBy(k, f, v)); },
+      exec: async () => {
+        this.guard();
+        if (snapshot.some(([k, v]) => (this.versions.get(k) ?? 0) !== v)) {
+          if (this.throwOnConflict) throw new Error('EXECABORT: watched key changed');
+          return null;
+        }
+        // The queued ops have no internal awaits, so Promise.all applies them atomically.
+        return Promise.all(queue.map((op) => op()));
+      },
+    };
   }
 }
 
@@ -1073,5 +1110,163 @@ describe('Server security hardening: attemptHistory cap & /api/run rate limiting
     harness.advanceMs(60_000);
     const nextWindowRes = await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
     expect(nextWindowRes.status).toBe(200);
+  });
+});
+
+describe('Step 1 data-loss fixes: midnight rollover, concurrent runs, anonymous rate limit', () => {
+  it('rejects a daily run loaded before UTC midnight and submitted after it with 409 DAY_CHANGED', async () => {
+    const harness = createHarness('2026-11-30T23:59:30.000Z');
+    const { app, redis } = harness;
+    const daily = (await (await app.request('/api/daily')).json()) as DailyStateResponse;
+
+    harness.advanceMs(50_000); // 00:00:20 next UTC day
+    const res = await postJson(app, '/api/run', {
+      moves: PARK_1_PAR_MOVES,
+      parkNumber: daily.level.parkNumber,
+      isPractice: false,
+    });
+
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as ApiErrorResponse).code).toBe('DAY_CHANGED');
+    expect(redis.zsets.size).toBe(0);
+    expect(redis.strings.get(bestKey('2026-12-01', 'ranger_alice'))).toBeUndefined();
+  });
+
+  it.each([
+    ['returns null', false],
+    ['throws', true],
+  ])('keeps attemptsCount and leaderboard score consistent when 3 runs land concurrently (aborted exec %s)', async (_label, throwOnConflict) => {
+    for (let trial = 0; trial < 10; trial += 1) {
+      const { app, redis } = createHarness('2026-11-30T12:00:00.000Z');
+      redis.jitter = true;
+      redis.throwOnConflict = throwOnConflict;
+
+      const responses = await Promise.all([
+        postJson(app, '/api/run', { moves: PARK_1_SLOWER_ESCAPE_MOVES }),
+        postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES }),
+        postJson(app, '/api/run', { moves: PARK_1_CAUGHT_MOVES }),
+      ]);
+      expect(responses.map((r) => r.status)).toEqual([200, 200, 200]);
+
+      const stored = JSON.parse(
+        redis.strings.get(bestKey('2026-11-30', 'ranger_alice'))!,
+      ) as SubmitRunResponse['userProgress'];
+      const lbScore = await redis.zScore(lbKey('2026-11-30'), 'ranger_alice');
+
+      expect(stored.attemptsCount).toBe(3);
+      expect(stored.catchesCount).toBe(1);
+      expect(stored.bestSteps).toBe(PARK_1_PAR_MOVES.length);
+      expect(Math.floor(lbScore!)).toBe(stored.bestSteps);
+    }
+  });
+
+  it('does not rate-limit logged-out players through a shared anonymous bucket', async () => {
+    const { app, reddit } = createHarness('2026-11-30T11:00:10.000Z');
+    reddit.currentUsername = undefined;
+
+    for (let i = 0; i < RUN_RATE_LIMIT_MAX_PER_MINUTE + 5; i += 1) {
+      const res = await postJson(app, '/api/run', { moves: PARK_1_CAUGHT_MOVES });
+      expect(res.status).toBe(200);
+    }
+  });
+});
+
+describe('Step 2 player-facing fixes: one share comment and one flair per day', () => {
+  it('posts the share comment once per day; repeat taps get the clipboard fallback', async () => {
+    const { app, reddit } = createHarness('2026-11-30T12:00:00.000Z');
+    await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
+
+    const first = (await (await postJson(app, '/api/share-comment', {})).json()) as ShareCommentResponse;
+    const second = (await (await postJson(app, '/api/share-comment', {})).json()) as ShareCommentResponse;
+    const third = (await (await postJson(app, '/api/share-comment', {})).json()) as ShareCommentResponse;
+
+    expect(first.posted).toBe(true);
+    expect(second).toMatchObject({ posted: false, useClipboardFallback: true });
+    expect(third).toMatchObject({ posted: false, useClipboardFallback: true });
+    expect(second.shareText).toBe(first.shareText);
+    expect(reddit.comments).toHaveLength(1);
+  });
+
+  it('frees the day\'s share when Reddit rejects the comment, so a retry can still post', async () => {
+    const { app, reddit } = createHarness('2026-11-30T12:00:00.000Z');
+    await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
+
+    reddit.failSubmitComment = true;
+    const failed = (await (await postJson(app, '/api/share-comment', {})).json()) as ShareCommentResponse;
+    reddit.failSubmitComment = false;
+    const retry = (await (await postJson(app, '/api/share-comment', {})).json()) as ShareCommentResponse;
+
+    expect(failed.posted).toBe(false);
+    expect(retry.posted).toBe(true);
+    expect(reddit.comments).toHaveLength(1);
+  });
+
+  it('sets flair only on the first escape of the day', async () => {
+    const harness = createHarness('2026-11-30T12:00:00.000Z');
+    const { app, reddit } = harness;
+
+    const first = (await (await postJson(app, '/api/run', { moves: PARK_1_SLOWER_ESCAPE_MOVES })).json()) as SubmitRunResponse;
+    harness.advanceMs(3_000);
+    const second = (await (await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES })).json()) as SubmitRunResponse;
+    harness.advanceMs(3_000);
+    const third = (await (await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES })).json()) as SubmitRunResponse;
+
+    expect(first.flairUpdated).toBe(true);
+    expect(second.flairUpdated).toBeUndefined();
+    expect(third.flairUpdated).toBeUndefined();
+    expect(reddit.flairs).toHaveLength(1);
+  });
+});
+
+describe('Step 2 follow-ups: share counter, flair retry, Redis-down share', () => {
+  it('(e) a rejected first share does not lock out retries when a second tap overlaps it', async () => {
+    const { app, reddit, redis } = createHarness('2026-11-30T12:00:00.000Z');
+    await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
+
+    // Tap 1's comment is rejected slowly; tap 2 (another tab) arrives while it is in flight.
+    vi.spyOn(reddit, 'submitComment').mockImplementationOnce(
+      () => new Promise((_, reject) => setTimeout(() => reject(new Error('Reddit hiccup')), 20)),
+    );
+    const [tap1, tap2] = await Promise.all([
+      postJson(app, '/api/share-comment', {}),
+      postJson(app, '/api/share-comment', {}),
+    ]);
+    expect(((await tap1.json()) as ShareCommentResponse).posted).toBe(false);
+    expect(((await tap2.json()) as ShareCommentResponse).posted).toBe(false);
+    expect(redis.strings.get('shared:2026-11-30:ranger_alice')).toBe('0');
+
+    const retry = (await (await postJson(app, '/api/share-comment', {})).json()) as ShareCommentResponse;
+    expect(retry.posted).toBe(true);
+    expect(reddit.comments).toHaveLength(1);
+  });
+
+  it('(g) retries flair on the next escape when Reddit rejected it, then stops once it sticks', async () => {
+    const harness = createHarness('2026-11-30T12:00:00.000Z');
+    const { app, reddit } = harness;
+
+    reddit.failFlair = true;
+    const first = (await (await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES })).json()) as SubmitRunResponse;
+    reddit.failFlair = false;
+    harness.advanceMs(3_000);
+    const second = (await (await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES })).json()) as SubmitRunResponse;
+    harness.advanceMs(3_000);
+    const third = (await (await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES })).json()) as SubmitRunResponse;
+
+    expect(first.flairUpdated).toBe(false);
+    expect(second.flairUpdated).toBe(true);
+    expect(third.flairUpdated).toBeUndefined();
+    expect(reddit.flairs).toHaveLength(1);
+  });
+
+  it('(h) falls back to the clipboard and posts nothing when Redis fails during share', async () => {
+    const { app, reddit, redis } = createHarness('2026-11-30T12:00:00.000Z');
+    await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
+
+    vi.spyOn(redis, 'incrBy').mockRejectedValue(new Error('Simulated Redis outage'));
+    const res = await postJson(app, '/api/share-comment', {});
+
+    expect(res.status).toBe(200);
+    expect((await res.json()) as ShareCommentResponse).toMatchObject({ posted: false, useClipboardFallback: true });
+    expect(reddit.comments).toHaveLength(0);
   });
 });
