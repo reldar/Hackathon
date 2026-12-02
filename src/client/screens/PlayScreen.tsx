@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { formatStepPreviewLabel, MICROCOPY } from '../../brand/copy';
+import { formatClearConfirmMessage, formatDeleteStepsLabel, formatStepPreviewLabel, MICROCOPY } from '../../brand/copy';
 import { motion } from '../../brand/tokens';
 import { createInitialState, getPreviewState, getTileAt, isLegalMove, simulateRun, stepCoord } from '../../shared/sim';
 import {
@@ -16,6 +16,7 @@ import {
 import { soundEngine } from '../audio/synth';
 import { ActionPad } from '../components/ActionPad';
 import { HeatmapLegend } from '../components/HeatmapLegend';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { BiteMarkIcon } from '../components/Icons';
 import { LeaderboardSheet } from '../components/LeaderboardSheet';
 import { ResultSheet } from '../components/ResultSheet';
@@ -96,6 +97,12 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
   const [hasRun, setHasRun] = useState(daily.userProgress?.hasPlayedToday === true);
   const [lbOpen, setLbOpen] = useState(false);
   const [rewindCaughtAt, setRewindCaughtAt] = useState<number | null>(null);
+  /** Select mode: steps ticked for deletion (null = off). Arrows and Run pause while it's on. */
+  const [picked, setPicked] = useState<ReadonlySet<number> | null>(null);
+  /** The "Are you sure?" pop-up for Clear all is open. Arrows, Run and slot taps pause until Yes or Keep. */
+  const [confirmingClear, setConfirmingClear] = useState(false);
+  /** Checkpoint: the moves of a "Safe so far" run the player chose to keep going from. */
+  const [checkpointMoves, setCheckpointMoves] = useState<readonly Action[] | null>(null);
   const controllerRef = useRef<PlaybackController | null>(null);
   const rewindRef = useRef<RewindController | null>(null);
   const frameRef = useRef<PlaybackFrame | null>(null);
@@ -123,12 +130,78 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
 
   const selectSlot = useCallback((index: number | null) => {
     cancelRewind();
+    if (picked) {
+      if (index === null) return;
+      const next = new Set(picked);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      setPicked(next);
+      return;
+    }
     setSelected(index);
-  }, [cancelRewind]);
+  }, [cancelRewind, picked]);
+
+  // Opens the in-game "Are you sure?" pop-up (not window.confirm: often blocked inside Reddit's iframe).
+  const askClearAll = useCallback(() => {
+    if (phase !== 'plan' || plan.length === 0) return;
+    cancelRewind();
+    setSelected(null);
+    setPicked(null);
+    setMessage(null);
+    setConfirmingClear(true);
+  }, [phase, plan.length, cancelRewind]);
+
+  const keepPlan = useCallback(() => setConfirmingClear(false), []);
+
+  const clearAll = useCallback(() => {
+    if (phase !== 'plan' || plan.length === 0) return;
+    cancelRewind();
+    soundEngine.unlock();
+    soundEngine.playRemoveStep(1);
+    setPlan([]);
+    setSelected(null);
+    setPicked(null);
+    setConfirmingClear(false);
+    setCheckpointMoves(null);
+    setMessage(MICROCOPY.planCleared);
+  }, [phase, plan.length, cancelRewind]);
+
+  const startSelecting = useCallback(() => {
+    if (phase !== 'plan' || plan.length === 0) return;
+    cancelRewind();
+    setSelected(null);
+    setMessage(null);
+    setPicked(new Set());
+  }, [phase, plan.length, cancelRewind]);
+
+  const cancelSelecting = useCallback(() => setPicked(null), []);
+
+  const deletePicked = useCallback(() => {
+    if (!picked || picked.size === 0) return;
+    soundEngine.unlock();
+    soundEngine.playRemoveStep(Math.min(...picked) + 1);
+    setPlan((p) => p.filter((_, i) => !picked.has(i)));
+    setPicked(null);
+    setSelected(null);
+    setMessage(null);
+  }, [picked]);
 
   const previewState = useMemo(
     () => (phase === 'plan' && selected !== null ? getPreviewState(level, plan, selected + 1) : null),
     [phase, selected, level, plan],
+  );
+
+  // The checkpoint holds only while the plan still starts with those exact moves; editing a played
+  // step drops it (derived, so there's no stale state to reset).
+  const checkpointSteps =
+    checkpointMoves !== null &&
+    checkpointMoves.length <= plan.length &&
+    checkpointMoves.every((a, i) => plan[i] === a)
+      ? checkpointMoves.length
+      : 0;
+  const checkpointState = useMemo(
+    () => (checkpointSteps > 0 ? getPreviewState(level, plan, checkpointSteps) : null),
+    [checkpointSteps, level, plan],
   );
 
   // Where the ranger stands after each planned step. Uses the shared sim, so it matches the real run;
@@ -140,7 +213,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
 
   const addAction = useCallback(
     (action: Action) => {
-      if (phase !== 'plan') return;
+      if (phase !== 'plan' || picked || confirmingClear) return;
       cancelRewind();
       soundEngine.unlock();
       setHintVisible(false);
@@ -163,23 +236,25 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
       setMessage(action === 'HIDE' && getTileAt(level.grid, from) !== 'fern' ? MICROCOPY.hideOffFernTooltip : null);
       setPlan((p) => (selected === null ? [...p, action] : p.map((a, i) => (i === index ? action : a))));
     },
-    [phase, selected, plan, level, cancelRewind],
+    [phase, selected, plan, level, cancelRewind, picked, confirmingClear],
   );
 
   const removeStep = useCallback(() => {
-    if (phase !== 'plan' || plan.length === 0) return;
+    if (phase !== 'plan' || plan.length === 0 || confirmingClear) return;
     cancelRewind();
     soundEngine.unlock();
     const index = selected ?? plan.length - 1;
     soundEngine.playRemoveStep(index + 1);
     const next = plan.filter((_, i) => i !== index);
     setPlan(next);
-    setSelected(selected === null || next.length === 0 ? null : Math.min(selected, next.length - 1));
+    // Clear the selection: if it moved to the neighbouring slot, the next arrow would silently
+    // overwrite that step instead of adding a new one.
+    setSelected(null);
     setMessage(null);
-  }, [phase, plan, selected, cancelRewind]);
+  }, [phase, plan, selected, cancelRewind, confirmingClear]);
 
   const run = useCallback(() => {
-    if (phase !== 'plan') return;
+    if (phase !== 'plan' || picked || confirmingClear) return;
     cancelRewind();
     soundEngine.unlock();
     if (plan.length === 0) {
@@ -238,8 +313,10 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
       result: local,
       reducedMotion: readReducedMotion(),
       onFrame: setFrame,
+      // Checkpoint replay: zip through the steps already played safely, then normal speed.
+      fastThroughStep: checkpointSteps,
       onStep: (trace) => {
-        if (!skippingRef.current) {
+        if (!skippingRef.current && trace.step > checkpointSteps) {
           soundEngine.playStepTrace(trace, fastRef.current ? motion.stepFastMs : motion.stepMs);
         }
       },
@@ -262,7 +339,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
         });
       },
     });
-  }, [phase, plan, level, initial, isPractice, onToast, onDayChanged, cancelRewind]);
+  }, [phase, plan, level, initial, isPractice, onToast, onDayChanged, cancelRewind, picked, confirmingClear, checkpointSteps]);
 
   const rewind = useCallback(() => {
     controllerRef.current?.stop();
@@ -295,6 +372,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
 
     setPhase('plan');
     setResult(null);
+    setCheckpointMoves(null); // Rewind means back to the start
 
     const reducedMotion = readReducedMotion();
     if (!fromState || reducedMotion) {
@@ -316,6 +394,20 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
       },
     });
   }, [initial]);
+
+  // "Safe so far" → Keep going: back to planning with the board where the run stopped.
+  const keepGoing = useCallback(() => {
+    controllerRef.current?.stop();
+    controllerRef.current = null;
+    soundEngine.stopAll();
+    setCheckpointMoves(plan.slice());
+    setFrame(null);
+    setResult(null);
+    setSelected(null);
+    setRewindCaughtAt(null);
+    setMessage(MICROCOPY.checkpointSaved);
+    setPhase('plan');
+  }, [plan]);
 
   const fastForward = useCallback(() => {
     if (!controllerRef.current) return;
@@ -374,20 +466,25 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
         run();
       } else if (e.key === 'Backspace') {
         e.preventDefault();
-        removeStep();
+        if (picked) deletePicked();
+        else removeStep();
       } else if (e.key === 'Escape') {
-        setSelected(null);
+        if (confirmingClear) keepPlan();
+        else if (picked) cancelSelecting();
+        else setSelected(null);
       } else if ((e.key === 'r' || e.key === 'R') && phase === 'run') {
         rewind();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, lbOpen, addAction, run, removeStep, rewind]);
+  }, [phase, lbOpen, addAction, run, removeStep, rewind, picked, deletePicked, cancelSelecting, confirmingClear, keepPlan]);
 
   const line =
     phase === 'plan'
-      ? message ?? (selected !== null ? formatStepPreviewLabel(selected + 1) : hintVisible ? MICROCOPY.inlineHint : '')
+      ? picked
+        ? MICROCOPY.selectStepsHint
+        : message ?? (selected !== null ? formatStepPreviewLabel(selected + 1) : hintVisible ? MICROCOPY.inlineHint : '')
       : '';
   const caughtAt = phase === 'result' && result && !result.escaped && result.caught?.reason !== 'out_of_steps'
     ? result.stepsUsed - 1
@@ -401,7 +498,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
       {isPractice && <p className="dd-play-line">{MICROCOPY.practiceBanner}</p>}
       <BoardCanvas
         level={level}
-        state={frame?.state ?? initial}
+        state={frame?.state ?? (phase === 'plan' ? checkpointState : null) ?? initial}
         previewState={previewState}
         heatmap={heatmap}
         showHeatmap={showHeatmap && phase === 'plan'}
@@ -438,13 +535,36 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
           selected={phase === 'plan' ? selected : null}
           current={phase === 'run' && frame && frame.step > 0 ? frame.step - 1 : null}
           caughtAt={caughtAt}
-          disabled={phase !== 'plan'}
+          disabled={phase !== 'plan' || confirmingClear}
           onSelect={selectSlot}
+          picked={phase === 'plan' ? picked : null}
+          playedThrough={phase === 'plan' ? checkpointSteps : 0}
+          actions={
+            phase !== 'plan' || plan.length === 0 ? null : picked ? (
+              <>
+                <button type="button" className="dd-btn-tertiary" disabled={picked.size === 0} onClick={deletePicked}>
+                  {formatDeleteStepsLabel(picked.size)}
+                </button>
+                <button type="button" className="dd-btn-tertiary" onClick={cancelSelecting}>
+                  {MICROCOPY.cancelButton}
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="dd-btn-tertiary" onClick={startSelecting}>
+                  {MICROCOPY.selectStepsButton}
+                </button>
+                <button type="button" className="dd-btn-tertiary" onClick={askClearAll}>
+                  {MICROCOPY.clearAllButton}
+                </button>
+              </>
+            )
+          }
         />
         <ActionPad
           running={phase === 'run'}
-          keysDisabled={phase !== 'plan' || (selected === null && plan.length >= MAX_STEPS)}
-          canRun={phase === 'plan' && plan.length > 0}
+          keysDisabled={phase !== 'plan' || picked !== null || confirmingClear || (selected === null && plan.length >= MAX_STEPS)}
+          canRun={phase === 'plan' && picked === null && !confirmingClear && plan.length > 0}
           shakeKey={shakeKey}
           fast={fast}
           onAction={addAction}
@@ -461,8 +581,19 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
           attemptNumber={attempts}
           canPostComment={daily.canPostComment}
           onRewind={rewind}
+          onKeepGoing={keepGoing}
           {...(!isPractice ? { onSeeHeatmap: seeHeatmap, onSeeLeaderboard: () => setLbOpen(true) } : {})}
           onToast={onToast}
+        />
+      )}
+      {confirmingClear && (
+        <ConfirmDialog
+          title={MICROCOPY.confirmClearTitle}
+          message={formatClearConfirmMessage(plan.length)}
+          confirmLabel={MICROCOPY.confirmClearButton}
+          cancelLabel={MICROCOPY.keepPlanButton}
+          onConfirm={clearAll}
+          onCancel={keepPlan}
         />
       )}
       {lbOpen && (

@@ -421,6 +421,8 @@ export interface PlaybackControllerOptions {
   readonly onDone: () => void;
   /** Optional per-step hook (step sounds, M7). */
   readonly onStep?: (trace: StepTrace) => void;
+  /** Checkpoint replay: steps `1..fastThroughStep` zip by at fast speed, then normal speed resumes. */
+  readonly fastThroughStep?: number;
 }
 
 export interface PlaybackController {
@@ -433,7 +435,10 @@ export interface PlaybackController {
 
 /** rAF driver. Elapsed time is re-based when speed changes so the current step never jumps. */
 export function createPlaybackController(opts: PlaybackControllerOptions): PlaybackController {
-  let fast = false;
+  const fastThroughStep = Math.max(0, Math.trunc(opts.fastThroughStep ?? 0));
+  let fast = fastThroughStep > 0;
+  let autoFast = fast; // fast only because of the checkpoint zip
+  let userFast = false; // the player pressed fast-forward
   let rafId = 0;
   let stopped = false;
   let elapsed = 0; // in "playback ms" at current speed
@@ -445,8 +450,23 @@ export function createPlaybackController(opts: PlaybackControllerOptions): Playb
     reducedMotion: opts.reducedMotion,
   });
 
+  // Keep the same position in the step list when changing step length.
+  const changeSpeed = (next: boolean) => {
+    if (next === fast) return;
+    const before = timing();
+    const stepsMs = opts.result.steps.length * before.stepMs;
+    const progress = elapsed < stepsMs ? elapsed / before.stepMs : null;
+    fast = next;
+    if (progress !== null) elapsed = progress * timing().stepMs;
+    else elapsed = opts.result.steps.length * timing().stepMs + (elapsed - stepsMs);
+  };
+
   const emit = (): boolean => {
     const frame = computePlaybackFrame(opts.level, opts.initial, opts.result, elapsed, timing());
+    if (autoFast && frame.step > fastThroughStep) {
+      autoFast = false;
+      if (!userFast) changeSpeed(false); // past the checkpoint: back to normal speed
+    }
     if (frame.step > lastStep && opts.onStep) {
       for (let s = lastStep + 1; s <= frame.step; s += 1) opts.onStep(opts.result.steps[s - 1]!);
     }
@@ -469,14 +489,9 @@ export function createPlaybackController(opts: PlaybackControllerOptions): Playb
 
   return {
     setFast(next) {
-      if (next === fast || stopped) return;
-      // Keep the same position in the step list when changing step length.
-      const before = timing();
-      const stepsMs = opts.result.steps.length * before.stepMs;
-      const progress = elapsed < stepsMs ? elapsed / before.stepMs : null;
-      fast = next;
-      if (progress !== null) elapsed = progress * timing().stepMs;
-      else elapsed = opts.result.steps.length * timing().stepMs + (elapsed - stepsMs);
+      if (stopped) return;
+      userFast = next;
+      changeSpeed(next || autoFast);
     },
     skip() {
       if (stopped) return;

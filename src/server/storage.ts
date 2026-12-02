@@ -18,6 +18,7 @@ import {
   type SimulationResult,
   type UserDailyProgress,
 } from '../shared/types';
+import { isSafePartialRun } from '../shared/sim';
 
 // ---------------------------------------------------------------------------
 // Injectable Runtime Ports (Compatible with `@devvit/web/server` & Vitest Mocks)
@@ -487,6 +488,7 @@ export async function safeReadUserProgress(
 export function synthesizeEphemeralProgress(
   result: SimulationResult,
 ): UserDailyProgress {
+  const safe = isSafePartialRun(result);
   const dinoCatchTile =
     result.caught && result.caught.reason !== 'out_of_steps'
       ? [result.caught.tile]
@@ -495,12 +497,12 @@ export function synthesizeEphemeralProgress(
   return {
     hasPlayedToday: true,
     attemptsCount: 1,
-    catchesCount: result.escaped ? 0 : 1,
+    catchesCount: result.escaped || safe ? 0 : 1,
     escaped: result.escaped,
     bestSteps: result.escaped ? result.stepsUsed : null,
     rank: null,
     streak: 0,
-    attemptHistory: [result.escaped ? 'escaped' : 'caught'],
+    attemptHistory: safe ? [] : [result.escaped ? 'escaped' : 'caught'],
     catchTiles: dinoCatchTile,
   };
 }
@@ -612,6 +614,8 @@ export async function recordDailyRunInRedis(
         }
         nextStreakRecord = computeNextEscapeStreak(storedStreak, dayKey, yesterdayKey);
         streak = nextStreakRecord.count;
+      } else if (isSafePartialRun(result)) {
+        // "Safe so far" (plan ran out early, no catch): an attempt, but not eaten and no share square.
       } else {
         catchesCount += 1;
         attemptHistory.push('caught');

@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { motion } from '../../../brand/tokens';
-import { createInitialState, simulateRun } from '../../../shared/sim';
+import { createInitialState, isSafePartialRun, simulateRun } from '../../../shared/sim';
 import type { Action, LevelDefinition } from '../../../shared/types';
 import { renderBoard } from '../../renderer/boardRenderer';
 import {
   CAUGHT_SEQUENCE_MS,
   computePlaybackFrame,
   computeRewindFrame,
+  createPlaybackController,
   createRewindController,
   ESCAPED_SEQUENCE_MS,
   playbackDurationMs,
@@ -204,5 +205,33 @@ describe('playbackController', () => {
     expect(frames[0]!.state).toBe(init);
     expect(frames[0]!.effects.playerRenderPos).toEqual(init.playerPos);
     expect(frames[0]!.effects.dinoRenderPosById?.['rex-1']).toEqual(init.dinos[0]!.pos);
+  });
+});
+
+describe('checkpoint replay (fastThroughStep)', () => {
+  it('zips through the already-played steps, then plays new steps at normal speed', () => {
+    const queue: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => queue.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const tick = (t: number) => queue.splice(0).forEach((cb) => cb(t));
+
+    const plan: Action[] = ['HIDE', 'HIDE', 'HIDE', 'HIDE', 'HIDE']; // Big Rex is far away: safe so far
+    const result = simulateRun(level, plan);
+    expect(isSafePartialRun(result)).toBe(true);
+    const steps: number[] = [];
+    createPlaybackController({
+      level, initial: createInitialState(level), result, reducedMotion: false,
+      onFrame: (f) => steps.push(f.step), onDone: () => {}, fastThroughStep: 3,
+    });
+
+    const zip = 3 * motion.stepFastMs + 1;
+    tick(0);
+    tick(zip);
+    expect(steps.at(-1)).toBe(4); // 3 played steps took only 3 fast steps (normal speed would still be on step 1)
+    tick(zip + motion.stepMs / 2);
+    expect(steps.at(-1)).toBe(4); // step 4 (new) now runs at normal speed
+    tick(zip + motion.stepMs + 1);
+    expect(steps.at(-1)).toBe(5);
+    vi.unstubAllGlobals();
   });
 });

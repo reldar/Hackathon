@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { MICROCOPY, pickCaughtMessage, pickEscapedMessage, RESULT_BANNERS } from '../../brand/copy';
+import { formatSafeSoFarHeadline, MICROCOPY, pickCaughtMessage, pickEscapedMessage, RESULT_BANNERS } from '../../brand/copy';
+import { isSafePartialRun } from '../../shared/sim';
 import type { LevelDefinition, SimulationResult, UserDailyProgress } from '../../shared/types';
 import { RotateCcw } from './Icons';
 import { ShareButton } from './ShareButton';
@@ -18,6 +19,8 @@ export interface ResultSheetProps {
   /** Daily escapes only: opens today's best escapes (M5). */
   readonly onSeeLeaderboard?: () => void;
   readonly onToast: (message: string) => void;
+  /** "Safe so far" runs: return to planning from where the run stopped (checkpoint). */
+  readonly onKeepGoing?: () => void;
 }
 
 const SHEET_CSS = `
@@ -54,6 +57,7 @@ export function ResultSheet({
   onSeeHeatmap,
   onSeeLeaderboard,
   onToast,
+  onKeepGoing,
 }: ResultSheetProps) {
   const primaryRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => primaryRef.current?.focus(), []);
@@ -94,7 +98,18 @@ export function ResultSheet({
     <div className="dd-scrim">
       <style>{SHEET_CSS}</style>
       <section className="dd-sheet" role="dialog" aria-modal="true" aria-labelledby="dd-result-banner" aria-live="assertive">
-        {escaped ? (
+        {isSafePartialRun(result) && onKeepGoing ? (
+          <>
+            <h2 id="dd-result-banner" className="dd-banner dd-banner-escaped">{MICROCOPY.safeSoFarBanner}</h2>
+            <p className="dd-sheet-headline">{formatSafeSoFarHeadline(result.stepsUsed)}</p>
+            <button ref={primaryRef} type="button" className="dd-btn-secondary dd-btn-block" onClick={onKeepGoing}>
+              <span>{MICROCOPY.keepGoingButton}</span>
+            </button>
+            <button type="button" className="dd-btn-tertiary" onClick={onRewind}>
+              {MICROCOPY.rewindButton}
+            </button>
+          </>
+        ) : escaped ? (
           <>
             <h2 id="dd-result-banner" className="dd-banner dd-banner-escaped">{RESULT_BANNERS.escaped}</h2>
             {result.stepsUsed === level.par && <span className="dd-par-chip">{MICROCOPY.parBadge}</span>}

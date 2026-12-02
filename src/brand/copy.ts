@@ -58,6 +58,17 @@ export const MICROCOPY = {
   rockBlocked: "A rock's in the way.",
   fenceBlocked: "That's the fence. Stay in the park.",
   hideOffFernTooltip: 'Hiding only works on a fern.',
+  clearAllButton: 'Clear all',
+  selectStepsButton: 'Select',
+  cancelButton: 'Cancel',
+  selectStepsHint: 'Tap the steps you want to delete.',
+  planCleared: 'Plan cleared. Tap an arrow to start again.',
+  confirmClearTitle: 'Are you sure?',
+  confirmClearButton: 'Yes, clear',
+  keepPlanButton: 'Keep',
+  safeSoFarBanner: 'Safe so far!',
+  keepGoingButton: 'Keep going',
+  checkpointSaved: 'Checkpoint saved. Add steps, then press Run.',
 
   // Result stats & badges
   parBadge: 'Par!',
@@ -128,6 +139,24 @@ export function formatStepCounter(used: number, max: number = MAX_STEPS): string
 /** Formats the ghost preview chip (`Step 7 of 14`, BG §9.5). */
 export function formatStepPreviewLabel(step: number, max: number = MAX_STEPS): string {
   return `Step ${Math.max(1, Math.trunc(step))} of ${Math.max(1, Math.trunc(max))}`;
+}
+
+/** Headline on the "Safe so far!" sheet after a short plan ends with no catch. */
+export function formatSafeSoFarHeadline(steps: number): string {
+  const n = Math.max(1, Math.trunc(steps));
+  return `${n} ${n === 1 ? 'step' : 'steps'} in and nobody saw you.`;
+}
+
+/** Body of the "Are you sure?" pop-up before Clear all wipes the plan. */
+export function formatClearConfirmMessage(count: number): string {
+  const n = Math.max(0, Math.trunc(count));
+  return `This deletes all ${n} ${n === 1 ? 'step' : 'steps'} in your plan.`;
+}
+
+/** Label for the select-mode delete button (`Delete 3 steps`). */
+export function formatDeleteStepsLabel(count: number): string {
+  const n = Math.max(0, Math.trunc(count));
+  return `Delete ${n} ${n === 1 ? 'step' : 'steps'}`;
 }
 
 /** Formats a step count with singular/plural agreement (`11 steps`). */

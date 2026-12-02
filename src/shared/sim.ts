@@ -680,6 +680,14 @@ export function simulateRun(
 }
 
 /**
+ * "Safe so far": the plan ran out before step 14 with no catch and no escape. The player can keep going
+ * from here (checkpoint). The server counts it as an attempt, not as being eaten.
+ */
+export function isSafePartialRun(result: SimulationResult): boolean {
+  return !result.escaped && result.caught?.reason === 'out_of_steps' && result.stepsUsed < MAX_STEPS;
+}
+
+/**
  * Computes the non-spoiler ghost preview state at `stepIndex` (clamped `0..Math.min(moves.length, MAX_STEPS)`)
  * for R11 / BG §9.5 timeline preview. Never halts early or leaks caught/escaped flags.
  */

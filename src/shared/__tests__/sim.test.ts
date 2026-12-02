@@ -1349,3 +1349,17 @@ describe('Determinism & immutability invariants (N3, N4)', () => {
     expect(freshInit.dinos[0]?.pos).toEqual({ x: 2, y: 3 });
   });
 });
+
+describe('isSafePartialRun (checkpoint)', () => {
+  it('is true only when a short plan ends with no catch and no escape', async () => {
+    const { isSafePartialRun, simulateRun } = await import('../sim');
+    const { LEVELS } = await import('../levels');
+    const park1 = LEVELS[0]!;
+    const par: Action[] = ['D', 'U', 'L', 'L', 'D', 'D', 'D', 'D', 'R'];
+    const safe = simulateRun(park1, par.slice(0, 3));
+    expect(isSafePartialRun(safe)).toBe(true);
+    expect(isSafePartialRun(simulateRun(park1, par))).toBe(false); // escaped
+    expect(isSafePartialRun(simulateRun(park1, ['D', 'D']))).toBe(false); // caught by Big Rex
+    expect(isSafePartialRun({ ...safe, stepsUsed: 14 })).toBe(false); // all 14 used: out of steps
+  });
+});

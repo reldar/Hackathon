@@ -469,6 +469,92 @@ Not committed.
   empty plan. 155/155 pass, typecheck clean, build OK. No server, sim or API change. Not committed.
 - **Not verified:** how it looks on a real phone (40 px tiles, badge readability next to sprites). Check in
   the local preview (`http://localhost:8787`) and in `devvit playtest`.
+- Committed as `a20c5cb`.
+
+### 17. ✅ Bug (found by the team while play-testing): after "Remove step", arrows don't add a new step
+- **Report:** after the first attempt, pressing remove and then an arrow didn't add a new movement.
+- **Root cause:** `removeStep` in `src/client/screens/PlayScreen.tsx` moved the slot selection to the
+  neighbouring step instead of clearing it. While a slot is selected, an arrow *replaces* that slot. So the
+  next arrow either silently overwrote a different step (the one after the removed one) or was blocked
+  as an illegal move from there. The plan never grew. This happens on any attempt, not just after the first;
+  it shows up after a run because that's when players remove steps to fix the plan.
+- **Fix (1 line):** `setSelected(null)` after removing. The next arrow appends at the end. Replacing a step
+  still works as before: tap the slot, then press an arrow.
+- **Test:** `src/client/screens/__tests__/PlayScreen.remove.test.tsx`: the first component test in the repo
+  (jsdom, real `PlayScreen`). It plans D U L, selects step 2, removes it, presses Down, and expects 3 steps with
+  the old step 3 untouched. It fails on the old code (`2 of 14 steps planned`) and passes with the fix.
+  156/156 pass, typecheck clean, build OK. Not committed.
+- Note: jsdom is only in `node_modules` as a transitive dependency, not in `package.json`. If a future
+  `npm install` drops it, this test fails to start. Add `jsdom` to `devDependencies` if more component
+  tests are written.
+
+### 18. ✅ New feature (team request): "Clear all" and select mode for deleting several steps
+- **Request:** a reset button that deletes every step, and a way to choose several steps and delete them.
+- **Decision (team, 2026-12-02):** select mode with tick-boxes ("pick any steps"), chosen over the
+  simpler "delete from this step to the end".
+- **How it works (planning only, shown once the plan has at least 1 step):**
+  - Timeline header: `[Select] [Clear all]` next to the `4/14` counter.
+  - **Clear all:** opens an "Are you sure?" pop-up (team request): a centred card over a dimmed background,
+    "This deletes all 9 steps in your plan.", buttons `[Keep]` and red `[Yes, clear]`. Focus starts on Keep (the
+    safe choice); Esc, Keep or tapping outside closes it; Tab stays inside the card; focus returns to Clear all.
+    Arrows, Run and slot taps pause while it's open. Yes empties the plan with "Plan cleared. Tap an arrow to
+    start again." Built in (`src/client/components/ConfirmDialog.tsx`, `role="alertdialog"`), not `window.confirm`:
+    native pop-ups are often blocked inside Reddit's sandboxed iframe and silently answer "no".
+  - **Select:** turns on select mode. Tapping a step ticks or unticks it (red border + tick badge in the top-left
+    corner; the par flag stays top-right). The header becomes `[Delete N steps] [Cancel]`, and the hint line
+    says "Tap the steps you want to delete." Arrows and Run are disabled while picking, so a tap can't
+    add a step by accident. Keyboard: Backspace deletes the ticked steps, Esc cancels.
+  - Remaining steps keep their order. The trail (item 16) updates from the new plan.
+- **Where:** `src/client/screens/PlayScreen.tsx` (`picked` state, `clearAll`, `startSelecting`, `cancelSelecting`,
+  `deletePicked`, guards in `addAction`/`run`, keyboard), `src/client/components/Timeline.tsx` (`picked` and
+  `actions` props, `dd-slot-picked`/`dd-slot-tick` styles, aria-pressed/label "marked to delete"),
+  `src/brand/copy.ts` (`clearAllButton`, `selectStepsButton`, `cancelButton`, `selectStepsHint`, `planCleared`,
+  `formatDeleteStepsLabel`; passes the copy guardrail tests: no emoji, no em dash).
+- **Tests:** `PlayScreen.remove.test.tsx` (jsdom, real screen): Clear all opens the pop-up (alertdialog, text,
+  focus on Keep, plan unchanged, arrows paused), "Yes, clear" → 0 steps and arrows work again; Keep, Esc and
+  tapping outside each close it with the plan unchanged; select steps
+  2+4, untick 4, tick 3, delete → exactly D L remain, arrows re-enabled; Cancel leaves the plan untouched.
+  160/160 pass, typecheck clean, build OK. No server/sim change. Not committed.
+- **Not verified:** the look on a 375 × 667 phone. The 44 px header buttons make the timeline header about
+  26 px taller, which may push the action pad down on short screens. Check in the preview with a phone-sized window.
+
+### 19. ✅ New feature (team idea): checkpoint, "Safe so far!" and Keep going
+- **Idea:** if a short plan runs out without a dinosaur catch, keep that progress and continue from there
+  instead of starting over.
+- **Problems it also fixes:** a short safe run used to show the red CAUGHT banner ("Out of steps. The helicopter
+  left without you.") and counted as *eaten* on the server, so the share card said "eaten N×" with no catch.
+- **Decisions (team, 2026-12-02):** a safe partial run **counts as an attempt, not as eaten**. On Keep going,
+  Run **replays the whole plan, zipping fast through the played steps**, then normal speed for new ones.
+- **Rule (shared, `isSafePartialRun` in `src/shared/sim.ts`):** not escaped, ended `out_of_steps`, fewer than 14
+  steps. Using all 14 steps without escaping is still "out of steps" (caught), as before. Server and client
+  use the same function, so they can't disagree.
+- **How it works:**
+  - Result sheet: green "Safe so far!", "3 steps in and nobody saw you.", **[Keep going]** (focused) and Rewind.
+  - Keep going: back to planning with the board where the run stopped (ranger and dinos at step N). The
+    played steps are tinted green in the timeline (aria ", played"), with the line "Checkpoint saved. Add steps,
+    then press Run." New arrows add steps after them.
+  - Next Run: the full plan is sent to the server (integrity unchanged: the server re-simulates from step 1);
+    the animation zips through steps 1..N at fast speed with no step sounds, then plays new steps at normal
+    speed (fast-forward still works).
+  - The checkpoint holds only while the plan still starts with those exact moves. It's *derived*, not reset:
+    editing, removing or deleting a played step, Clear all, or Rewind drops it, and the board returns to the start.
+- **Server:** `recordDailyRunInRedis`: safe partial → `attemptsCount + 1` only (no `catchesCount`, no
+  `attemptHistory` entry, so no 🟥 on the share card, and no heatmap entry as before). `synthesizeEphemeralProgress`
+  (logged-out / Redis down) matches.
+- **Where:** `src/shared/sim.ts`, `src/server/storage.ts`, `src/client/game/playbackController.ts` (`fastThroughStep`
+  option, internal `changeSpeed`), `src/client/screens/PlayScreen.tsx` (`checkpointMoves`, derived
+  `checkpointSteps`/`checkpointState`, `keepGoing`), `src/client/components/ResultSheet.tsx` (safe branch,
+  `onKeepGoing`), `src/client/components/Timeline.tsx` (`playedThrough`), `src/brand/copy.ts`.
+- **Tests (all new, all pass):** sim: `isSafePartialRun` true/false cases incl. 14-step out-of-steps; server: a
+  safe run → attempts 1, catches 0, no history; a later catch → attempts 2, catches 1; controller: with
+  `fastThroughStep: 3`, steps 1–3 take 3 fast steps and step 4 runs at normal speed (first test of the rAF
+  controller itself); play screen: Run 3 safe steps → "Safe so far!" → Keep going → 3 played steps, 4th added
+  unplayed, removing a played step drops the checkpoint. 164/164 pass, typecheck clean, build OK; server
+  scenarios unchanged. Not committed.
+- **Trade-off to watch:** players can now advance a few steps at a time. It doesn't change the leaderboard
+  (rank is still the escape's step count, verified on the server), but it softens the "commit to a whole plan"
+  tension. The ghost preview already shows dino positions per step, so no new information is revealed.
+- **Not verified:** look and feel in a browser (the zip speed, the green "played" tint on phone).
 
 ---
 

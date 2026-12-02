@@ -1301,3 +1301,17 @@ describe('Step 5 hardening', () => {
     expect((await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES })).status).toBe(200);
   });
 });
+
+describe('Checkpoint (item 19): "safe so far" runs', () => {
+  it('counts a safe partial run as an attempt, not as eaten, and keeps it off the share squares', async () => {
+    const { app, redis } = createHarness('2026-11-30T12:00:00.000Z');
+    const res = await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES.slice(0, 3) });
+    const body = (await res.json()) as SubmitRunResponse;
+    expect(body.result.caught?.reason).toBe('out_of_steps');
+    expect(body.userProgress).toMatchObject({ hasPlayedToday: true, attemptsCount: 1, catchesCount: 0, attemptHistory: [] });
+
+    await postJson(app, '/api/run', { moves: PARK_1_CAUGHT_MOVES });
+    const stored = JSON.parse(redis.strings.get(bestKey('2026-11-30', 'ranger_alice'))!) as SubmitRunResponse['userProgress'];
+    expect(stored).toMatchObject({ attemptsCount: 2, catchesCount: 1, attemptHistory: ['caught'] });
+  });
+});
