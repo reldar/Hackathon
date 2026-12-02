@@ -194,6 +194,11 @@ export interface BoardRenderOptions {
   readonly showHeatmap?: boolean;
   /** True while in planning mode (shows subtle fern planning corner glyph & next-tile silhouettes). */
   readonly isPlanning?: boolean;
+  /**
+   * Ranger tile after each planned step (`planPath[i]` = after step `i + 1`), drawn as a numbered trail
+   * while planning. Player-only: dino moves never affect where the ranger walks, so it spoils nothing.
+   */
+  readonly planPath?: readonly Coord[] | null;
   /** Optional animation & effect overrides from `playbackController.ts` (H6). */
   readonly effects?: BoardRenderEffects;
 }
@@ -697,6 +702,60 @@ function resolveTravelFacing(from: Coord, to: Coord, fallback: Direction): Direc
 }
 
 // ---------------------------------------------------------------------------
+// Layer 5b — Planned ranger trail (dashed line + step badge on each tile, last step wins)
+function drawPlanPathLayer(
+  ctx: CanvasRenderingContext2D,
+  start: Coord,
+  path: readonly Coord[],
+  tilePx: number,
+): void {
+  if (path.length === 0) return;
+  const stroke = strokeForTile(tilePx);
+
+  ctx.save();
+  ctx.strokeStyle = hexToRgba(color.ranger500, 0.75);
+  ctx.lineWidth = stroke * 1.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([stroke * 3, stroke * 2.5]);
+  ctx.beginPath();
+  const origin = tileCenterPx(start, tilePx);
+  ctx.moveTo(origin.cx, origin.cy);
+  for (const coord of path) {
+    const { cx, cy } = tileCenterPx(coord, tilePx);
+    ctx.lineTo(cx, cy);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const lastStepOnTile = new Map<TileCoordKey, number>();
+  path.forEach((coord, i) => lastStepOnTile.set(toCoordKey(coord), i + 1));
+  const finalKey = toCoordKey(path[path.length - 1]!);
+  const radius = tilePx * 0.17;
+  ctx.font = `800 ${Math.round(tilePx * 0.2)}px ${FONT_UI}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const [key, step] of lastStepOnTile) {
+    const coord = parseCoordKey(key);
+    if (!coord) continue;
+    const { cx, cy } = tileCenterPx(coord, tilePx);
+    // Badge sits in the tile's lower-right corner so sprites on the tile stay readable.
+    const bx = cx + tilePx * 0.26;
+    const by = cy + tilePx * 0.26;
+    const isFinal = key === finalKey;
+    ctx.beginPath();
+    ctx.arc(bx, by, radius, 0, Math.PI * 2);
+    ctx.fillStyle = isFinal ? color.ranger500 : color.white;
+    ctx.fill();
+    ctx.lineWidth = stroke;
+    ctx.strokeStyle = color.canopy900;
+    ctx.stroke();
+    ctx.fillStyle = isFinal ? color.white : color.canopy900;
+    ctx.fillText(String(step), bx, by + stroke * 0.25);
+  }
+  ctx.restore();
+}
+
 // Layer 6 — Ghost Preview (STRICT BG §9.5 — Zero Spoiler Warnings)
 // ---------------------------------------------------------------------------
 
@@ -930,6 +989,7 @@ export function renderBoard(
     heatmap = null,
     showHeatmap = false,
     isPlanning = true,
+    planPath = null,
     effects,
   } = options;
 
@@ -1041,6 +1101,11 @@ export function renderBoard(
     (effects?.dinoRenderPosById !== undefined &&
       Object.keys(effects.dinoRenderPosById).length > 0);
   drawPatrolRoutesLayer(ctx, level, state, tilePx, isPlanning && !isMidStepAnimation);
+
+  // --- Z-Layer 5b: Planned ranger trail (planning only, under all sprites) ---
+  if (isPlanning && planPath) {
+    drawPlanPathLayer(ctx, level.start, planPath, tilePx);
+  }
 
   // --- Z-Layer 6: Ghost preview sprites & cones (STRICT BG §9.5 — no warnings!) ---
   if (isGhostActive) {
@@ -1170,6 +1235,7 @@ export function buildBoardAriaLabel(
   previewState?: PreviewState | null,
   showHeatmap: boolean = false,
   heatmap?: HeatmapResponse | null,
+  planPath?: readonly Coord[] | null,
 ): string {
   const active = previewState && previewState.step > 0 ? previewState : state;
   const parts: string[] = [];
@@ -1212,6 +1278,13 @@ export function buildBoardAriaLabel(
   if (showHeatmap && heatmap) {
     parts.push(
       `Eaten here heatmap shown with ${heatmap.totalCatches} total catches today.`,
+    );
+  }
+
+  const planEnd = planPath?.[planPath.length - 1];
+  if (planPath && planEnd) {
+    parts.push(
+      `Planned path: ${planPath.length} ${planPath.length === 1 ? 'step' : 'steps'}, ending at row ${planEnd.y + 1}, column ${planEnd.x + 1}.`,
     );
   }
 

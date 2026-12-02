@@ -131,6 +131,13 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
     [phase, selected, level, plan],
   );
 
+  // Where the ranger stands after each planned step. Uses the shared sim, so it matches the real run;
+  // player movement never depends on the dinos, so the trail reveals nothing about them.
+  const planPath = useMemo(
+    () => plan.map((_, i) => getPreviewState(level, plan, i + 1).playerPos),
+    [level, plan],
+  );
+
   const addAction = useCallback(
     (action: Action) => {
       if (phase !== 'plan') return;
@@ -399,6 +406,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
         heatmap={heatmap}
         showHeatmap={showHeatmap && phase === 'plan'}
         isPlanning={phase === 'plan'}
+        planPath={phase === 'plan' ? planPath : null}
         {...(frame ? { effects: frame.effects } : {})}
         {...(shortScreen ? { maxTilePx: 40 } : {})}
       />

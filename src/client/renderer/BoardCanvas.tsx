@@ -43,6 +43,8 @@ export interface BoardCanvasProps {
   readonly showHeatmap?: boolean;
   /** True while planning (shows fern corner glyphs & next-tile patrol silhouettes). */
   readonly isPlanning?: boolean;
+  /** Ranger tile after each planned step; drawn as a numbered trail while planning. */
+  readonly planPath?: readonly Coord[] | null;
   /** Playback & signature animation effects driven by `playbackController.ts` (H6). */
   readonly effects?: BoardRenderEffects;
   /**
@@ -93,6 +95,7 @@ export function BoardCanvas({
   heatmap = null,
   showHeatmap = false,
   isPlanning = true,
+  planPath = null,
   effects,
   maxTilePx,
   tilePx: tilePxOverride,
@@ -203,6 +206,7 @@ export function BoardCanvas({
         heatmap,
         showHeatmap,
         isPlanning,
+        planPath,
         effects: mergedEffects,
       };
 
@@ -214,6 +218,7 @@ export function BoardCanvas({
     effectiveReducedMotion,
     heatmap,
     isPlanning,
+    planPath,
     level,
     previewState,
     resolvedTilePx,
@@ -256,8 +261,8 @@ export function BoardCanvas({
   }, [shouldRunIdleLoop, drawFrame]);
 
   const ariaLabel = useMemo(
-    () => buildBoardAriaLabel(level, state, previewState, showHeatmap, heatmap),
-    [level, state, previewState, showHeatmap, heatmap],
+    () => buildBoardAriaLabel(level, state, previewState, showHeatmap, heatmap, isPlanning ? planPath : null),
+    [level, state, previewState, showHeatmap, heatmap, isPlanning, planPath],
   );
 
   const handleCanvasClick = (event: MouseEvent<HTMLCanvasElement>) => {

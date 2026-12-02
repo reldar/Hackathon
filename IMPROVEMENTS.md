@@ -444,6 +444,56 @@ Not committed.
 
 ---
 
+## Step 6 — New feature: planned-path trail (2026-12-02) — ✅ BUILT, needs a real-device look
+
+### 16. ✅ Show where the ranger will walk while planning, without showing where dinosaurs go
+- **Idea (team):** pressing an arrow should show where you're going, without revealing dino movement.
+- **Decision:** option A, which fits PRD R11. The trail is added; tapping a timeline slot still shows the
+  dino ghost, as R11 (P0) requires. Option B (also hide the dino ghost) was rejected: it breaks R11.
+- **Why it's spoiler-free:** in the sim, the player's move (phase 1) reads only the grid, never the dinos,
+  so the trail shows only what the player could work out themselves. It also keeps going past a step
+  where the run would be caught, so it never hints "you die here".
+- **What it looks like:** while planning, a dashed ranger-green line runs from the start through each step's
+  tile. Each tile gets a small numbered badge in its lower-right corner (the last step that lands there).
+  The final tile's badge is filled green. Drawn under all sprites, so dinos and the ranger stay readable.
+  Hidden during the run and result.
+- **Where:**
+  - `src/client/screens/PlayScreen.tsx`: `planPath` = `getPreviewState(level, plan, i + 1).playerPos` for each step
+    (shared sim, so it matches the real run; ≤ 105 sim steps per edit, trivial).
+  - `src/client/renderer/BoardCanvas.tsx`: new optional `planPath` prop, passed to the renderer and the aria label.
+  - `src/client/renderer/boardRenderer.ts`: `drawPlanPathLayer` (layer 5b, after patrol routes, before the
+    ghost preview); `buildBoardAriaLabel` adds "Planned path: N steps, ending at row R, column C."
+    (accessibility, N7).
+- **Tests:** `src/client/renderer/__tests__/planPath.test.ts`: the trail equals the real run's `playerAfter`
+  on park #001's par path; the trail continues past a catch; the aria text appears, and is absent for an
+  empty plan. 155/155 pass, typecheck clean, build OK. No server, sim or API change. Not committed.
+- **Not verified:** how it looks on a real phone (40 px tiles, badge readability next to sprites). Check in
+  the local preview (`http://localhost:8787`) and in `devvit playtest`.
+
+---
+
+## Open decisions — settled by PRD.md (2026-12-01)
+
+The team chose to follow PRD.md for every open decision.
+
+| Decision | PRD basis | Outcome |
+|---|---|---|
+| Daily auto-post cron (Step 4, N8) | N8: "submit via a **public demo post**"; judge persona "opens **the** demo post"; no requirement for automatic posts; M7 freeze (Dec 7) is bug fixes only. | **Turned off.** `scheduler` block removed from `devvit.json`. The `/internal/scheduler/daily-post` endpoint and its test stay, so it can be switched back on after judging by re-adding the 8-line block. The date-free post title (item 10) stays: it's still correct for the one demo post. |
+| Fair archive (Step 3) | R24 / US9 (P0): judges can try other parks. | **Deferred** until after judging (already done). |
+| Overwrite a user's custom flair (Step 2, item 5) | Not in the PRD (R23 is the in-game streak badge, not Reddit flair). Nothing requires or forbids it. | **No change:** flair is set at most once per day and fails quietly. Revisit after judging. |
+| Follow-up c (rollover by park number) | No PRD requirement affected. | **Left open**, no live impact. |
+| Manual `devvit playtest` | Judge persona: "no bugs"; N6: no console errors in the submitted build. | **Required** before submitting. |
+| Merge to `main` + push | Acceptance: "Devpost submission complete: **repo link**…". | **Required** before submitting. |
+
+**Heads-up from the PRD check:** the acceptance criterion "the demo post has real play data (heatmap and
+leaderboard not empty) before judging" conflicts with the per-day design. `lb:{day}` / `heat:{day}` start
+empty at every 00:00 UTC, so data played on Dec 7 (risk table: "team and friends play the demo post on Day 7")
+is gone by the time judges open the post on a later day. No code change made. Options: the team plays the demo
+post once each day of the judging window, or the team decides to show the most recent non-empty day when
+today's board is empty.
+
+---
+
 ## Verified OK (no action needed)
 - Shared sim is deterministic; server re-simulation matches client; 14-day rotation escapes at par daily.
 - Anti-tamper: 15 moves, forbidden keys (`score` etc.), `__proto__`, bad actions, non-integer/unknown
