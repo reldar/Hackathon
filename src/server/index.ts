@@ -19,9 +19,6 @@ import { createApp } from './app';
 
 export { createApp } from './app';
 export {
-  DEFAULT_LEVELS,
-  STARTER_PARK,
-  STARTER_PARK_2,
   findLevelByParkNumber,
   getArchiveParks,
   selectDailyLevel,

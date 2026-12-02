@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createInitialState, simulateRun, simulateStep } from '../../shared/sim';
+import { simulateRun } from '../../shared/sim';
+import { LEVELS } from '../../shared/levels';
 import { hasShareSpoilers } from '../../shared/shareFormat';
 import {
-  ACTIONS,
-  MAX_STEPS,
   bestKey,
   heatKey,
   lbKey,
@@ -18,6 +17,7 @@ import {
   type SubmitRunResponse,
 } from '../../shared/types';
 import {
+  API_BODY_LIMIT_BYTES,
   FORBIDDEN_RUN_KEYS,
   MAX_ATTEMPT_HISTORY,
   POST_TITLE,
@@ -25,9 +25,6 @@ import {
   createApp,
 } from '../app';
 import {
-  DEFAULT_LEVELS,
-  STARTER_PARK,
-  STARTER_PARK_2,
   getArchiveParks,
   selectDailyLevel,
 } from '../levels';
@@ -346,7 +343,7 @@ interface TestHarness {
 
 function createHarness(
   initialUtcIso = '2026-11-30T12:00:00.000Z',
-  levels: readonly LevelDefinition[] = DEFAULT_LEVELS,
+  levels: readonly LevelDefinition[] = LEVELS,
 ): TestHarness {
   const redis = new InMemoryRedis();
   const reddit = new MockReddit();
@@ -390,114 +387,31 @@ async function postJson(
   });
 }
 
-// Winning & caught action sequences for STARTER_PARK (#001) and STARTER_PARK_2 (#002)
-const PARK_1_PAR_MOVES: readonly Action[] = [
-  'U',
-  'R',
-  'U',
-  'R',
-  'U',
-  'R',
-  'R',
-  'U',
-  'U',
-  'R',
-];
-
-const PARK_1_SLOWER_ESCAPE_MOVES: readonly Action[] = [
-  'U',
-  'R',
-  'U',
-  'HIDE',
-  'HIDE',
-  'R',
-  'U',
-  'R',
-  'R',
-  'U',
-  'U',
-  'R',
-];
-
-const PARK_1_CAUGHT_MOVES: readonly Action[] = ['R', 'U', 'R'];
-
-const PARK_2_PAR_MOVES: readonly Action[] = [
-  'U',
-  'U',
-  'U',
-  'R',
-  'R',
-  'U',
-  'R',
-  'R',
-  'R',
-];
-
-const PARK_2_CAUGHT_MOVES: readonly Action[] = ['R', 'R', 'U'];
-
-/**
- * Pure BFS shortest-path solver over `simulateStep` to verify starter park solvability & par.
- */
-function findShortestEscapeSteps(level: LevelDefinition): number | null {
-  const initial = createInitialState(level);
-  const visited = new Set<string>();
-  const queue: Array<{ state: typeof initial; moves: Action[] }> = [
-    { state: initial, moves: [] },
-  ];
-
-  while (queue.length > 0) {
-    const current = queue.shift()!;
-    if (current.moves.length >= MAX_STEPS) {
-      continue;
-    }
-
-    for (const action of ACTIONS) {
-      const nextStepNum = current.state.step + 1;
-      const { state: nextState, trace } = simulateStep(
-        level,
-        current.state,
-        action,
-        nextStepNum,
-      );
-
-      if (trace.caught !== null) {
-        continue;
-      }
-      if (trace.escaped) {
-        return nextStepNum;
-      }
-
-      const dinoSig = nextState.dinos
-        .map((d) => `${d.pos.x},${d.pos.y},${d.facing},${d.patrolIndex ?? 0}`)
-        .join('|');
-      const key = `${nextStepNum}:${nextState.playerPos.x},${nextState.playerPos.y}:${nextState.hasBackpack ? 1 : 0}:${dinoSig}`;
-      if (!visited.has(key)) {
-        visited.add(key);
-        queue.push({ state: nextState, moves: [...current.moves, action] });
-      }
-    }
-  }
-
-  return null;
-}
+// Action sequences for the shipped parks #001 (par 9) and #002 (par 10); par paths from
+// `npm run validate-levels`. The first registry test proves each does what its name says.
+const PARK_1_PAR_MOVES: readonly Action[] = ['D', 'U', 'L', 'L', 'D', 'D', 'D', 'D', 'R'];
+const PARK_1_SLOWER_ESCAPE_MOVES: readonly Action[] = ['HIDE', 'HIDE', ...PARK_1_PAR_MOVES]; // 11 steps
+const PARK_1_CAUGHT_MOVES: readonly Action[] = ['D', 'D']; // Big Rex's vision cone, (3,2), step 2
+const PARK_1_CATCH_TILE = '3,2';
+const PARK_2_PAR_MOVES: readonly Action[] = ['D', 'D', 'D', 'HIDE', 'D', 'D', 'U', 'U', 'U', 'L'];
+const PARK_2_CAUGHT_MOVES: readonly Action[] = ['D', 'D', 'D', 'D']; // Big Rex, (1,6), step 4
+const PARK_4_PAR_MOVES: readonly Action[] = ['R', 'U', 'R', 'U', 'L', 'U', 'L', 'HIDE', 'U', 'U', 'U'];
+const [PARK_1, PARK_2, PARK_4] = [LEVELS[0]!, LEVELS[1]!, LEVELS[3]!];
 
 // ---------------------------------------------------------------------------
 // Test Suites
 // ---------------------------------------------------------------------------
 
 describe('Level registry & deterministic UTC daily selector (R17, R24)', () => {
-  it('ships solver-verified solvable starter parks whose par matches exact BFS minimum', () => {
-    expect(findShortestEscapeSteps(STARTER_PARK)).toBe(STARTER_PARK.par);
-    expect(simulateRun(STARTER_PARK, PARK_1_PAR_MOVES).escaped).toBe(true);
-    expect(simulateRun(STARTER_PARK, PARK_1_PAR_MOVES).stepsUsed).toBe(
-      STARTER_PARK.par,
-    );
-
-    expect(findShortestEscapeSteps(STARTER_PARK_2)).toBe(STARTER_PARK_2.par);
-    expect(simulateRun(STARTER_PARK_2, PARK_2_PAR_MOVES).escaped).toBe(true);
-    expect(simulateRun(STARTER_PARK_2, PARK_2_PAR_MOVES).stepsUsed).toBe(
-      STARTER_PARK_2.par,
-    );
+  it('uses the shipped parks, and the test move sequences do what their names say', () => {
+    expect(PARK_1.parkNumber).toBe(1);
+    expect(PARK_2.parkNumber).toBe(2);
+    expect(simulateRun(PARK_1, PARK_1_PAR_MOVES)).toMatchObject({ escaped: true, stepsUsed: PARK_1.par });
+    expect(simulateRun(PARK_1, PARK_1_SLOWER_ESCAPE_MOVES)).toMatchObject({ escaped: true, stepsUsed: PARK_1.par + 2 });
+    expect(simulateRun(PARK_1, PARK_1_CAUGHT_MOVES).caught).toMatchObject({ reason: 'cone', dinoName: 'Big Rex', tile: { x: 3, y: 2 }, step: 2 });
+    expect(simulateRun(PARK_2, PARK_2_PAR_MOVES)).toMatchObject({ escaped: true, stepsUsed: PARK_2.par });
+    expect(simulateRun(PARK_2, PARK_2_CAUGHT_MOVES).caught).toMatchObject({ dinoName: 'Big Rex', tile: { x: 1, y: 6 }, step: 4 });
+    expect(simulateRun(PARK_4, PARK_4_PAR_MOVES)).toMatchObject({ escaped: true, stepsUsed: PARK_4.par });
   });
 
   it('selects identical park throughout a UTC day and rotates deterministically at UTC midnight', () => {
@@ -506,10 +420,10 @@ describe('Level registry & deterministic UTC daily selector (R17, R24)', () => {
     const tueMorning = new Date('2026-12-01T00:00:00.000Z');
     const preEpoch = new Date('2026-11-29T15:00:00.000Z');
 
-    const m1 = selectDailyLevel(DEFAULT_LEVELS, monMorning);
-    const m2 = selectDailyLevel(DEFAULT_LEVELS, monNight);
-    const t1 = selectDailyLevel(DEFAULT_LEVELS, tueMorning);
-    const pre = selectDailyLevel(DEFAULT_LEVELS, preEpoch);
+    const m1 = selectDailyLevel(LEVELS, monMorning);
+    const m2 = selectDailyLevel(LEVELS, monNight);
+    const t1 = selectDailyLevel(LEVELS, tueMorning);
+    const pre = selectDailyLevel(LEVELS, preEpoch);
 
     expect(m1.parkNumber).toBe(1);
     expect(m1.weekday).toBe(0);
@@ -517,18 +431,18 @@ describe('Level registry & deterministic UTC daily selector (R17, R24)', () => {
     expect(m2.parkNumber).toBe(m1.parkNumber);
     expect(t1.parkNumber).toBe(2);
     expect(t1.weekday).toBe(1);
-    expect(pre.parkNumber).toBe(2);
+    expect(pre.parkNumber).toBe(7); // the day before launch is the Sunday slot of the weekly cycle
     expect(pre.weekday).toBe(6);
   });
 
   it('builds non-today archive park summaries on every day including Monday', () => {
     const archiveOnMon = getArchiveParks(
-      DEFAULT_LEVELS,
+      LEVELS,
       1,
       new Date('2026-12-07T08:00:00.000Z'),
     );
-    expect(archiveOnMon).toHaveLength(1);
-    expect(archiveOnMon[0]?.parkNumber).toBe(2);
+    // Every other shipped park, most recent first (all 7 stay playable for judges, PRD R24).
+    expect(archiveOnMon.map((p) => p.parkNumber)).toEqual([7, 6, 5, 4, 3, 2]);
     expect(archiveOnMon[0]?.dayKey).toBe('2026-12-06');
   });
 });
@@ -633,9 +547,9 @@ describe('Multi-account daily community loop: Heatmap, Leaderboard & Snoovatars 
     const initialDaily = (await initialDailyRes.json()) as DailyStateResponse;
     expect('dailyPlayerCount' in initialDaily).toBe(false);
     expect(initialDaily.dailyPlayerCount).toBeUndefined();
-    expect(initialDaily.archiveParks).toHaveLength(1);
+    expect(initialDaily.archiveParks).toHaveLength(6);
 
-    // Account A (ranger_alice) gets caught by Big Rex at (3,5) on step 3
+    // Account A (ranger_alice) is seen by Big Rex at (3,2) on step 2
     reddit.currentUsername = 'ranger_alice';
     const aliceRunRes = await postJson(app, '/api/run', {
       moves: PARK_1_CAUGHT_MOVES,
@@ -646,12 +560,12 @@ describe('Multi-account daily community loop: Heatmap, Leaderboard & Snoovatars 
     expect(aliceRun.result.outcome).toBe('caught');
     expect(aliceRun.result.caught?.reason).toBe('cone');
     expect(aliceRun.result.caught?.dinoName).toBe('Big Rex');
-    expect(aliceRun.result.caught?.tile).toEqual({ x: 3, y: 5 });
+    expect(aliceRun.result.caught?.tile).toEqual({ x: 3, y: 2 });
     expect(aliceRun.userProgress.hasPlayedToday).toBe(true);
     expect(aliceRun.userProgress.catchesCount).toBe(1);
-    expect(aliceRun.userProgress.catchTiles).toEqual([{ x: 3, y: 5 }]);
+    expect(aliceRun.userProgress.catchTiles).toEqual([{ x: 3, y: 2 }]);
 
-    // Account B (ranger_bob) escapes in 10 steps (par)
+    // Account B (ranger_bob) escapes in 9 steps (par)
     reddit.currentUsername = 'ranger_bob';
     const bobRunRes = await postJson(app, '/api/run', {
       moves: PARK_1_PAR_MOVES,
@@ -660,8 +574,8 @@ describe('Multi-account daily community loop: Heatmap, Leaderboard & Snoovatars 
     const bobRun = (await bobRunRes.json()) as SubmitRunResponse;
     expect(bobRun.result.outcome).toBe('escaped');
     expect(bobRun.result.escaped).toBe(true);
-    expect(bobRun.result.stepsUsed).toBe(10);
-    expect(bobRun.userProgress.bestSteps).toBe(10);
+    expect(bobRun.result.stepsUsed).toBe(9);
+    expect(bobRun.userProgress.bestSteps).toBe(9);
     expect(bobRun.userProgress.rank).toBe(1);
     expect(bobRun.userProgress.streak).toBe(1);
     expect(bobRun.flairUpdated).toBe(true);
@@ -683,8 +597,8 @@ describe('Multi-account daily community loop: Heatmap, Leaderboard & Snoovatars 
     expect(aliceLb.entries[0]).toMatchObject({
       rank: 1,
       username: 'ranger_bob',
-      steps: 10,
-      par: 10,
+      steps: 9,
+      par: 9,
       snoovatarUrl: 'https://i.redd.it/snoovatar/bob.png',
     });
     expect(aliceLb.entries[0]?.isCurrentUser).toBeUndefined();
@@ -694,8 +608,8 @@ describe('Multi-account daily community loop: Heatmap, Leaderboard & Snoovatars 
     expect(aliceHeatRes.status).toBe(200);
     const aliceHeat = (await aliceHeatRes.json()) as HeatmapResponse;
     expect(aliceHeat.totalCatches).toBe(1);
-    expect(aliceHeat.tileCounts['3,5']).toBe(1);
-    expect(aliceHeat.userCatchTiles).toEqual([{ x: 3, y: 5 }]);
+    expect(aliceHeat.tileCounts[PARK_1_CATCH_TILE]).toBe(1);
+    expect(aliceHeat.userCatchTiles).toEqual([{ x: 3, y: 2 }]);
 
     // Account B views heatmap & leaderboard & daily -> sees Alice's catch on heatmap and own Snoovatar row
     reddit.currentUsername = 'ranger_bob';
@@ -703,7 +617,7 @@ describe('Multi-account daily community loop: Heatmap, Leaderboard & Snoovatars 
     expect(bobHeatRes.status).toBe(200);
     const bobHeat = (await bobHeatRes.json()) as HeatmapResponse;
     expect(bobHeat.totalCatches).toBe(1);
-    expect(bobHeat.tileCounts['3,5']).toBe(1);
+    expect(bobHeat.tileCounts[PARK_1_CATCH_TILE]).toBe(1);
     expect(bobHeat.userCatchTiles).toEqual([]);
 
     const bobLbRes = await app.request('/api/leaderboard');
@@ -722,7 +636,7 @@ describe('Multi-account daily community loop: Heatmap, Leaderboard & Snoovatars 
     const harness = createHarness('2026-11-30T09:00:00.000Z');
     const { app, reddit } = harness;
 
-    // u_slower_early escapes in 12 steps at 09:00:00 (avatar is captured at escape time)
+    // u_slower_early escapes in 11 steps at 09:00:00 (avatar is captured at escape time)
     reddit.currentUsername = 'u_slower_early';
     reddit.snoovatars.set(
       'u_slower_early',
@@ -730,24 +644,24 @@ describe('Multi-account daily community loop: Heatmap, Leaderboard & Snoovatars 
     );
     await postJson(app, '/api/run', { moves: PARK_1_SLOWER_ESCAPE_MOVES });
 
-    // u_par_first escapes in 10 steps at 09:00:05
+    // u_par_first escapes in 9 steps at 09:00:05
     harness.advanceMs(5_000);
     reddit.currentUsername = 'u_par_first';
     await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
 
-    // u_par_second escapes in 10 steps at 09:00:10
+    // u_par_second escapes in 9 steps at 09:00:10
     harness.advanceMs(5_000);
     reddit.currentUsername = 'u_par_second';
     await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
 
-    // u_par_first replays with worse 12 steps -> must NOT regress bestSteps or earliest finish tie-break!
+    // u_par_first replays with worse 11 steps -> must NOT regress bestSteps or earliest finish tie-break!
     harness.advanceMs(5_000);
     reddit.currentUsername = 'u_par_first';
     const replayWorseRes = await postJson(app, '/api/run', {
       moves: PARK_1_SLOWER_ESCAPE_MOVES,
     });
     const replayWorse = (await replayWorseRes.json()) as SubmitRunResponse;
-    expect(replayWorse.userProgress.bestSteps).toBe(10);
+    expect(replayWorse.userProgress.bestSteps).toBe(9);
     expect(replayWorse.userProgress.rank).toBe(1);
 
     const lbRes = await app.request('/api/leaderboard');
@@ -759,12 +673,12 @@ describe('Multi-account daily community loop: Heatmap, Leaderboard & Snoovatars 
         rank: e.rank,
       })),
     ).toEqual([
-      { username: 'u_par_first', steps: 10, rank: 1 },
-      { username: 'u_par_second', steps: 10, rank: 1 },
-      { username: 'u_slower_early', steps: 12, rank: 3 },
+      { username: 'u_par_first', steps: 9, rank: 1 },
+      { username: 'u_par_second', steps: 9, rank: 1 },
+      { username: 'u_slower_early', steps: 11, rank: 3 },
     ]);
 
-    // Add 9 more 10-step finishers so 11 players total have 10 steps (top 10 is full of 10-step players)
+    // Add 9 more 9-step finishers so 11 players total have 9 steps (top 10 is full of 9-step players)
     for (let i = 1; i <= 9; i += 1) {
       harness.advanceMs(1_000);
       reddit.currentUsername = `u_extra_${i}`;
@@ -780,8 +694,8 @@ describe('Multi-account daily community loop: Heatmap, Leaderboard & Snoovatars 
     expect(outsideLb.userEntry).toMatchObject({
       rank: 12,
       username: 'u_slower_early',
-      steps: 12,
-      par: 10,
+      steps: 11,
+      par: 9,
       snoovatarUrl: 'https://i.redd.it/snoovatar/slower.png',
       isCurrentUser: true,
     });
@@ -797,13 +711,13 @@ describe('Practice isolation (R24)', () => {
       expect(res.status).toBe(200);
     }
     const spamHeat = (await (await app.request('/api/heatmap')).json()) as HeatmapResponse;
-    expect(spamHeat.tileCounts['3,5']).toBe(1);
+    expect(spamHeat.tileCounts[PARK_1_CATCH_TILE]).toBe(1);
     expect(spamHeat.totalCatches).toBe(1);
 
     reddit.currentUsername = 'ranger_other';
     await postJson(app, '/api/run', { moves: PARK_1_CAUGHT_MOVES });
     const heat = (await (await app.request('/api/heatmap')).json()) as HeatmapResponse;
-    expect(heat.tileCounts['3,5']).toBe(2);
+    expect(heat.tileCounts[PARK_1_CATCH_TILE]).toBe(2);
     expect(heat.totalCatches).toBe(2);
   });
 
@@ -841,7 +755,7 @@ describe('Practice isolation (R24)', () => {
       (await escapedPracticeRes.json()) as SubmitRunResponse;
     expect(escapedPractice.isPractice).toBe(true);
     expect(escapedPractice.result.escaped).toBe(true);
-    expect(escapedPractice.result.stepsUsed).toBe(9);
+    expect(escapedPractice.result.stepsUsed).toBe(10);
 
     // Practice flag on today's park number also isolates from Redis writes
     const todayPracticeRes = await postJson(app, '/api/run', {
@@ -903,7 +817,7 @@ describe('UTC daily streak progression (R23)', () => {
     ).json()) as SubmitRunResponse;
     expect(day2Replay.userProgress.streak).toBe(2);
 
-    // Skip Day 3 (2026-12-02) -> arrive on Day 4 (2026-12-03, Park #2)
+    // Skip Day 3 (2026-12-02) -> arrive on Day 4 (2026-12-03, Park #4)
     harness.setNow(new Date('2026-12-03T10:00:00.000Z'));
     const day4DailyBefore = (await (
       await app.request('/api/daily')
@@ -911,7 +825,7 @@ describe('UTC daily streak progression (R23)', () => {
     expect(day4DailyBefore.userProgress.streak).toBe(0);
 
     const day4Escape = (await (
-      await postJson(app, '/api/run', { moves: PARK_2_PAR_MOVES })
+      await postJson(app, '/api/run', { moves: PARK_4_PAR_MOVES })
     ).json()) as SubmitRunResponse;
     expect(day4Escape.userProgress.streak).toBe(1);
   });
@@ -938,13 +852,13 @@ describe('POST /api/share-comment — Verified spoiler-free card & clipboard fal
       'TAMPERED_PAYLOAD',
     );
 
-    // Play 2 caught runs + 1 par escape (10 steps)
+    // Play 2 caught runs + 1 par escape (9 steps)
     await postJson(app, '/api/run', { moves: PARK_1_CAUGHT_MOVES });
     await postJson(app, '/api/run', { moves: PARK_1_CAUGHT_MOVES });
     await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
 
     const expectedCard =
-      '🦖 Dino Dash #001 · 10 steps · eaten 2×\n🟥🟥🟩 · par 10 · 🦶 1';
+      '🦖 Dino Dash #001 · 9 steps · eaten 2×\n🟥🟥🟩 · par 9 · 🦶 1';
 
     // 1. Permitted comment post succeeds
     const shareOkRes = await postJson(app, '/api/share-comment', {});
@@ -1029,7 +943,7 @@ describe('Graceful Redis & Reddit error handling + internal Devvit endpoints (N6
     expect(runRes.status).toBe(200);
     const run = (await runRes.json()) as SubmitRunResponse;
     expect(run.result.escaped).toBe(true);
-    expect(run.result.stepsUsed).toBe(10);
+    expect(run.result.stepsUsed).toBe(9);
     expect(run.userProgress.hasPlayedToday).toBe(true);
     expect(run.flairUpdated).toBe(false);
   });
@@ -1370,5 +1284,20 @@ describe('Step 4 scale & reliability', () => {
     const res = await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
     expect(res.status).toBe(200);
     expect(redis.unwatchCount).toBe(1);
+  });
+});
+
+describe('Step 5 hardening', () => {
+  it('(15) rejects oversized /api bodies with 413 before parsing, and still accepts normal runs', async () => {
+    const { app, redis } = createHarness('2026-11-30T12:00:00.000Z');
+    const huge = { moves: PARK_1_PAR_MOVES, padding: 'x'.repeat(API_BODY_LIMIT_BYTES) };
+
+    for (const path of ['/api/run', '/api/share-comment']) {
+      const res = await postJson(app, path, huge);
+      expect(res.status).toBe(413);
+      expect(((await res.json()) as ApiErrorResponse).code).toBe('PAYLOAD_TOO_LARGE');
+    }
+    expect(redis.writeOpsCount).toBe(0);
+    expect((await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES })).status).toBe(200);
   });
 });

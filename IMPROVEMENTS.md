@@ -359,9 +359,46 @@ Client changes (item 12, follow-ups b and d) have no automated tests (no compone
 
 ---
 
-## Step 5 — Tests and cleanup
+## Step 5 — Tests and cleanup — ✅ DONE 2026-12-01
 
-### 13. Add missing tests
+152/152 tests pass, typecheck clean, build OK (now without source maps), `npm run validate-levels` 7/7 PASS.
+Not committed.
+
+### Review log (independent review, 2026-12-01)
+- `npx vitest run` → 152/152 pass; `npx tsc --build --force` → clean; `validate-levels` → 7/7 PASS.
+- **Item 14:** `STARTER_PARK`, `STARTER_PARK_2`, `DEFAULT_LEVELS` gone; no references left in `src`, `scripts`
+  or docs (`DEFAULT_LEVELS_DIR` in `validate-levels.ts` is an unrelated constant). Deleting the server test's
+  own BFS solver loses no coverage: `scripts/__tests__/solver.test.ts:741` checks every shipped park
+  against its declared par. The new move sequences are pinned by the first registry test, so a park edit
+  fails there with a clear message. Side effect: the 2-park test pool is gone, so the Step 3 note about
+  "yesterday's park = tomorrow's" in tests no longer applies.
+- **Item 15:** `bodyLimit` sits on the `api` router only (`/internal/*` triggers and scheduler unaffected). 4096 B
+  is ~25× the largest real body (14-move run ≈ 150 B). Scenario: 5 MB body → **413** (was 400 after a full parse);
+  all other tamper cases unchanged. Fresh `dist/` (22:21) has **0** `.map` files and **0** `sourceMappingURL` comments.
+- **Regression:** full scenario re-run unchanged for Steps 1–4 (rollover 409, concurrent runs 0/50 wrong
+  in both `exec` modes, anonymous 35/35 → 200, share/flair once, rank 0/800 wrong with ≤ 1 row, TTLs,
+  0 avatar calls, 14-day rotation escapes at par).
+- **Verdict:** Items 14 and 15 meet their goals. Accepted. **Not committed yet.**
+- Agree with leaving follow-up c open: no live impact, and changing the "`isPractice` left out" contract
+  is a product call.
+- **Before submitting (not code):** (1) team decision on the daily cron (N8); (2) one `devvit playtest`
+  pass: cron at 00:00 UTC, rewind mid-run, heatmap/leaderboard across midnight, `DAY_CHANGED` reload;
+  (3) merge `fix/step-1-2-data-loss` into `main` and push, so the submitted code includes Steps 1–5.
+
+### PRD check (PRD.md, 2026-12-01)
+- **R18 + acceptance "every shipped level passes the solver, par matches":** ✅ unchanged (`validate-levels`,
+  `scripts/__tests__/solver.test.ts`). The server tests now also run on the shipped parks, not on test-only copies.
+- **Acceptance criteria now proven on real parks (item 14):** tampered score rejected; two accounts see each
+  other on today's leaderboard and heatmap (park #001); level changes at the daily reset and is the same for
+  all (7-park rotation); share comment is spoiler-free (park #001 card). Before, these ran on `STARTER_PARK`
+  (par 10), which players never see.
+- **R24 / US9 (P0) — judges can try other parks:** ✅ the archive test now asserts all 6 other shipped parks are
+  listed (Step 3 stays deferred, so nothing is hidden).
+- **N3 / N5 — integrity, validated input:** ✅ plus a 4 KB body limit on `/api/*` (item 15).
+- **N6 — no console errors:** ✅ no `sourceMappingURL` comments are left pointing at missing maps.
+- **N2 — performance:** no change for players (browsers fetch maps only with devtools open); upload is ~7.9 MB smaller.
+
+### 13. ✅ Add missing tests
 - ✅ Done as part of Step 1 (midnight rollover + concurrent runs).
 - Midnight rollover (item 1) and concurrent runs (item 2) in `src/server/__tests__/server.test.ts`.
   Current tests freeze time at one instant and submit sequentially, so both bugs pass today.
@@ -373,11 +410,37 @@ Client changes (item 12, follow-ups b and d) have no automated tests (no compone
   players never see.
 - **Fix:** Default to `LEVELS` from `src/shared/levels`; rewrite test move sequences using the shortest
   paths from `npm run validate-levels`.
+- ✅ **Done** (−236 / +69 lines).
+  - Deleted `STARTER_PARK`, `STARTER_PARK_2`, `DEFAULT_LEVELS` and their re-exports. `createApp` and the
+    empty-list fallbacks in `levels.ts` now use `LEVELS`.
+  - Also deleted the server test's own BFS solver (~45 lines): `scripts/__tests__/solver.test.ts` already
+    checks every shipped park's par.
+  - New move sequences: park #001 par `D U L L D D D D R`, slower `HIDE HIDE` + par (11), caught `D D`
+    (Big Rex's cone at (3,2), step 2). Park #002 par `D D D HIDE D D U U U L`, caught `D D D D`. Park #004 par
+    for the streak test, which now lands on park #4 on Dec 3 (7-park rotation).
+  - The first registry test proves each sequence does what its name says, so a park edit fails there
+    first, with a clear message.
+  - Expected numbers updated: par 10 → 9, slower 12 → 11, catch tile `3,5` → `3,2`, launch-day archive 1 → 6 parks.
 
-### 15. Small hardening
+### 15. ✅ Small hardening
 - Request size limit: `app.use('/api/*', bodyLimit({ maxSize: 4096 }))` from `hono/body-limit`
   (5 MB body is currently parsed fully before rejection).
+  ✅ **Done:** on the `api` router (`API_BODY_LIMIT_BYTES = 4096`, about 25× the largest legit body), JSON
+  `413 PAYLOAD_TOO_LARGE`. `/internal/*` (Devvit triggers/scheduler) is not limited. Test: oversized
+  `/api/run` and `/api/share-comment` → 413 with no Redis writes; a normal run → 200. The test fails without the limit.
 - Drop source maps from the upload build (`dist/server/index.cjs.map` 6.3 MB, `dist/client/default.js.map` 1.2 MB).
+  ✅ **Done:** `sourcemap: false` for both builds via the `devvit()` plugin options in `vite.config.ts`. Build
+  output has 0 `.map` files and no `sourceMappingURL` comments. **Trade-off:** server stack traces in
+  `devvit logs` are minified; flip it back to `true` while debugging.
+
+### Still open after Step 5
+- **Step 1 follow-up c** (rollover by park number, not `dayKey`): left open. No live impact: the 7 shipped
+  parks never repeat on consecutive days, and the client always sends `isPractice`. Its second half
+  ("`isPractice` left out + other park = practice") is a contract the archive-practice test relies on, so
+  changing it is a product call, not cleanup.
+- **Step 3** (fair archive): deferred until after judging (see Step 3).
+- **Team decision** on the daily cron (Step 4, N8), and **manual Devvit checks**: cron fires at 00:00 UTC;
+  rewind mid-run, heatmap/leaderboard across midnight and the `DAY_CHANGED` reload in a real browser.
 
 ---
 

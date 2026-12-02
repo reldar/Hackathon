@@ -1,10 +1,11 @@
 /**
  * Dino Dash — Server Level Registry & Deterministic UTC Daily Selector (PRD R17–R19, R24, D9)
  *
- * Production passes the shipped parks (`../shared/levels`) via `createApp({ levels })` in `index.ts`.
- * `DEFAULT_LEVELS` stays as the test/fallback pool for `createApp` when no levels are injected.
+ * The shipped parks (`../shared/levels`) are the only pool: `createApp` defaults to them, and an empty
+ * injected list falls back to them too, so server and tests always use the parks players actually see.
  */
 
+import { LEVELS } from '../shared/levels';
 import {
   formatUtcDayKey,
   type ArchiveParkSummary,
@@ -25,84 +26,6 @@ export const WEEKDAY_NAMES = [
   'Saturday',
   'Sunday',
 ] as const;
-
-/**
- * Verified solvable starter park #001 (Big Rex patrol, exact BFS shortest path = 10 steps).
- *Shortest route (10 steps): U, R, U, R (pickup backpack at 3,4), U, R, R, U, U, R (helipad at 6,1).
- */
-export const STARTER_PARK: LevelDefinition = {
-  parkNumber: 1,
-  weekday: 0,
-  par: 10,
-  start: { x: 1, y: 6 },
-  backpack: { x: 3, y: 4 },
-  helipad: { x: 6, y: 1 },
-  grid: [
-    ['ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground'],
-    ['ground', 'fern', 'ground', 'rock', 'ground', 'ground', 'helipad', 'ground'],
-    ['ground', 'ground', 'ground', 'rock', 'ground', 'fern', 'ground', 'ground'],
-    ['ground', 'rock', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground'],
-    ['ground', 'ground', 'fern', 'backpack', 'ground', 'rock', 'ground', 'ground'],
-    ['ground', 'ground', 'ground', 'ground', 'twig', 'ground', 'ground', 'ground'],
-    ['ground', 'start', 'ground', 'rock', 'ground', 'ground', 'fern', 'ground'],
-    ['ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground'],
-  ],
-  dinos: [
-    {
-      id: 'rex-1',
-      kind: 'trex',
-      name: 'Big Rex',
-      patrol: [
-        { x: 4, y: 2 },
-        { x: 4, y: 3 },
-      ],
-      initialFacing: 'D',
-    },
-  ],
-};
-
-/**
- * Verified solvable starter archive/practice park #002 (Dot raptor loop, exact BFS shortest path = 9 steps).
- * Shortest route (9 steps): U, U, U, R (pickup backpack at 2,3), R, U, R, R, R (helipad at 6,2).
- */
-export const STARTER_PARK_2: LevelDefinition = {
-  parkNumber: 2,
-  weekday: 1,
-  par: 9,
-  start: { x: 1, y: 6 },
-  backpack: { x: 2, y: 3 },
-  helipad: { x: 6, y: 2 },
-  grid: [
-    ['ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground'],
-    ['ground', 'ground', 'ground', 'rock', 'ground', 'ground', 'ground', 'ground'],
-    ['ground', 'ground', 'fern', 'ground', 'ground', 'ground', 'helipad', 'ground'],
-    ['ground', 'ground', 'backpack', 'ground', 'ground', 'ground', 'ground', 'ground'],
-    ['ground', 'ground', 'twig', 'fern', 'ground', 'rock', 'ground', 'ground'],
-    ['ground', 'ground', 'rock', 'ground', 'ground', 'ground', 'ground', 'ground'],
-    ['ground', 'start', 'ground', 'ground', 'ground', 'fern', 'ground', 'ground'],
-    ['ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground'],
-  ],
-  dinos: [
-    {
-      id: 'raptor-1',
-      kind: 'raptor',
-      name: 'Dot',
-      patrol: [
-        { x: 4, y: 4 },
-        { x: 4, y: 5 },
-      ],
-      initialFacing: 'D',
-    },
-  ],
-};
-
-/**
- * Default shipped parks. Wave 3 (`M6`) can swap this to `LEVELS` from `../shared/levels`.
- */
-export const DEFAULT_LEVELS: readonly LevelDefinition[] = [
-  STARTER_PARK,
-  STARTER_PARK_2,
-];
 
 /** Converts JS `Date.getUTCDay()` (`0=Sun..6=Sat`) to Dino Dash `WeekdayIndex` (`0=Mon..6=Sun`). */
 export function getUtcWeekdayIndex(utcDate: Date = new Date()): WeekdayIndex {
@@ -133,7 +56,7 @@ export function selectDailyLevel(
   levels: readonly LevelDefinition[],
   utcDate: Date = new Date(),
 ): LevelDefinition {
-  const pool = levels.length > 0 ? levels : [STARTER_PARK];
+  const pool = levels.length > 0 ? levels : LEVELS;
   const utcMidnightMs = Date.UTC(
     utcDate.getUTCFullYear(),
     utcDate.getUTCMonth(),
@@ -157,7 +80,7 @@ export function findLevelByParkNumber(
   levels: readonly LevelDefinition[],
   parkNumber: number,
 ): LevelDefinition | null {
-  const pool = levels.length > 0 ? levels : [STARTER_PARK];
+  const pool = levels.length > 0 ? levels : LEVELS;
   return pool.find((level) => level.parkNumber === parkNumber) ?? null;
 }
 
@@ -170,7 +93,7 @@ export function getArchiveParks(
   todayParkNumber: number,
   utcDate: Date = new Date(),
 ): ArchiveParkSummary[] {
-  const pool = levels.length > 0 ? levels : [STARTER_PARK];
+  const pool = levels.length > 0 ? levels : LEVELS;
   if (pool.length <= 1) {
     return [];
   }

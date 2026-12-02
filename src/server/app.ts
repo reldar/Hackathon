@@ -4,11 +4,13 @@
  */
 
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import type {
   OnAppInstallRequest,
   TriggerResponse,
   UiResponse,
 } from '@devvit/web/shared';
+import { LEVELS } from '../shared/levels';
 import { simulateRun } from '../shared/sim';
 import { formatShareFromProgress, hasShareSpoilers } from '../shared/shareFormat';
 import {
@@ -30,7 +32,6 @@ import {
   type TileCoordKey,
 } from '../shared/types';
 import {
-  DEFAULT_LEVELS,
   findLevelByParkNumber,
   formatYesterdayUtcDayKey,
   getArchiveParks,
@@ -119,12 +120,14 @@ function hasTamperedKeys(
   return false;
 }
 
+export const API_BODY_LIMIT_BYTES = 4096;
+
 export const POST_TITLE = "Dino Dash · Today's park: plan your escape, don't get eaten";
 
 export function createApp(deps: AppDependencies): Hono {
   const getNow = deps.now ?? (() => new Date());
   const getLevels = (): readonly LevelDefinition[] =>
-    deps.levels && deps.levels.length > 0 ? deps.levels : DEFAULT_LEVELS;
+    deps.levels && deps.levels.length > 0 ? deps.levels : LEVELS;
 
   async function createDailyInteractivePost(): Promise<{ readonly id: string }> {
     // Every post always serves *today's* park (one shared daily for everyone, PRD R17), so the title
@@ -139,6 +142,19 @@ export function createApp(deps: AppDependencies): Hono {
 
   const api = new Hono();
   const internal = new Hono();
+
+  /** Largest legit body is a 14-move run (~150 bytes); reject anything big before parsing it (N5). */
+  api.use(
+    '*',
+    bodyLimit({
+      maxSize: API_BODY_LIMIT_BYTES,
+      onError: (c) =>
+        c.json<ApiErrorResponse>(
+          { status: 'error', code: 'PAYLOAD_TOO_LARGE', message: 'Something tripped over a twig. Try again.' },
+          413,
+        ),
+    }),
+  );
 
   // -------------------------------------------------------------------------
   // GET /api/daily — Daily park or `?park=<n>` practice park state (R17, R24, N6)
