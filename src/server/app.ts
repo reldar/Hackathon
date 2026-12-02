@@ -12,7 +12,6 @@ import type {
 import { simulateRun } from '../shared/sim';
 import { formatShareFromProgress, hasShareSpoilers } from '../shared/shareFormat';
 import {
-  formatParkNumber,
   formatUtcDayKey,
   heatKey,
   isValidMoveList,
@@ -32,11 +31,9 @@ import {
 } from '../shared/types';
 import {
   DEFAULT_LEVELS,
-  WEEKDAY_NAMES,
   findLevelByParkNumber,
   formatYesterdayUtcDayKey,
   getArchiveParks,
-  getUtcWeekdayIndex,
   selectDailyLevel,
 } from './levels';
 import {
@@ -46,6 +43,7 @@ import {
   RUN_RATE_LIMIT_WINDOW_SECONDS,
   assignCompetitionRanks,
   checkRunRateLimit,
+  avatarsKey,
   computeCompetitionRank,
   decodeLeaderboardScore,
   recordDailyRunInRedis,
@@ -121,16 +119,17 @@ function hasTamperedKeys(
   return false;
 }
 
+export const POST_TITLE = "Dino Dash · Today's park: plan your escape, don't get eaten";
+
 export function createApp(deps: AppDependencies): Hono {
   const getNow = deps.now ?? (() => new Date());
   const getLevels = (): readonly LevelDefinition[] =>
     deps.levels && deps.levels.length > 0 ? deps.levels : DEFAULT_LEVELS;
 
   async function createDailyInteractivePost(): Promise<{ readonly id: string }> {
-    const currentDate = getNow();
-    const todayLevel = selectDailyLevel(getLevels(), currentDate);
-    const weekday = getUtcWeekdayIndex(currentDate);
-    const title = `Dino Dash #${formatParkNumber(todayLevel.parkNumber)} · ${WEEKDAY_NAMES[weekday]} park · Can you escape in ${todayLevel.par}?`;
+    // Every post always serves *today's* park (one shared daily for everyone, PRD R17), so the title
+    // must stay true on any later day: no park number, weekday or par in it.
+    const title = POST_TITLE;
     const subredditName = deps.context.subredditName;
 
     return deps.reddit.submitCustomPost(
@@ -446,19 +445,24 @@ export function createApp(deps: AppDependencies): Hono {
     const currentUsername = await safeGetUsername(deps.reddit);
 
     try {
-      const [rawTop, totalEscapes] = await Promise.all([
+      const [rawTop, totalEscapes, storedAvatars] = await Promise.all([
         deps.redis.zRange(lbKey(dayKey), 0, 9, { by: 'rank' }),
         deps.redis.zCard(lbKey(dayKey)),
+        deps.redis.hGetAll(avatarsKey(dayKey)).catch((): Record<string, string> => ({})),
       ]);
+
+      // Avatars are stored on escape; only players missing from the hash (e.g. escaped before it
+      // existed) cost a live Reddit lookup. '' means "has no snoovatar".
+      const avatarFor = async (member: string): Promise<string | undefined> =>
+        member in storedAvatars
+          ? storedAvatars[member] || undefined
+          : safeGetSnoovatar(deps.reddit, member);
 
       const rankedTop = assignCompetitionRanks(rawTop);
 
       const entries: LeaderboardEntry[] = await Promise.all(
         rankedTop.map(async (item) => {
-          const snoovatarUrl = await safeGetSnoovatar(
-            deps.reddit,
-            item.member,
-          );
+          const snoovatarUrl = await avatarFor(item.member);
           return {
             rank: item.rank,
             username: item.member,
@@ -494,10 +498,7 @@ export function createApp(deps: AppDependencies): Hono {
                   steps,
                   userZRank,
                 );
-          const snoovatarUrl = await safeGetSnoovatar(
-            deps.reddit,
-            currentUsername,
-          );
+          const snoovatarUrl = await avatarFor(currentUsername);
 
           userEntry = {
             rank,
@@ -547,7 +548,8 @@ export function createApp(deps: AppDependencies): Hono {
     try {
       const [rawHeat, progress] = await Promise.all([
         deps.redis.hGetAll(heatKey(dayKey)),
-        safeReadUserProgress(deps.redis, dayKey, yesterdayKey, username),
+        // Only catchTiles are needed here: skip the rank lookup.
+        safeReadUserProgress(deps.redis, dayKey, yesterdayKey, username, { withRank: false }),
       ]);
 
       const tileCounts: Record<TileCoordKey, number> = {};
@@ -809,6 +811,16 @@ export function createApp(deps: AppDependencies): Hono {
         },
         400,
       );
+    }
+  });
+
+  // Scheduler task `daily-post` (devvit.json cron, 00:00 UTC): a fresh post and comment thread each day.
+  internal.post('/scheduler/daily-post', async (c) => {
+    try {
+      const post = await createDailyInteractivePost();
+      return c.json({ status: 'success', postId: post.id }, 200);
+    } catch {
+      return c.json({ status: 'error', message: 'Failed to create the daily Dino Dash post.' }, 500);
     }
   });
 

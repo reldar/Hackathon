@@ -28,12 +28,18 @@ on `75f24f7` and pass now.
 - **Not verified:** the client side of `DAY_CHANGED` (toast → refetch → remount) was reviewed by reading
   the code only. There are no `PlayScreen` tests and `devvit playtest` needs a Reddit login.
 
-### Step 1 follow-ups (non-blocking, no data loss — pick up with Step 4/5)
+### Step 1 follow-ups (non-blocking, no data loss — pick up with Step 4/5) — a, b, d ✅ done in Step 4; c open
 - **a. Transaction left open on corrupt data:** if `JSON.parse` of the stored progress throws between
   `watch()` and `exec()`, the transaction is never closed (Devvit times it out). Call `tx.unwatch()` /
   `tx.discard()` in that path. `src/server/storage.ts` (`recordDailyRunInRedis` loop).
+  ✅ **Done (Step 4):** reads + `JSON.parse` between `watch()` and `multi()` are wrapped; on failure
+  `tx.unwatch()` runs, then the error goes to the existing fallback. `unwatch` added to `RedisTxLike`.
+  Test `(follow-up a)`. (A corrupt record still makes that day's runs unsaved, as before; not changed.)
 - **b. Stuck after a failed refetch:** if `/api/daily` fails after `DAY_CHANGED`, the player stays on
   the old park and gets the "new park" toast on every run until they reload. `src/client/App.tsx` (`loadDaily`).
+  ✅ **Done (Step 4):** `loadDaily` now resolves true/false; after `DAY_CHANGED` a failed reload shows
+  "A new park opened but didn't load. Reload to play it." The next run's 409 retries the reload on its own.
+  No automated test (no component test setup); checked by reading the code.
 - **c. Rollover is detected by park number, not by day:** this works only because consecutive days never
   share a park (7-park cycle). Sending `dayKey` with the run and comparing it is exact. Same root: a run
   with `isPractice` left out is still silently filed as practice (scenario S3b → 200, `isPractice=true`).
@@ -41,6 +47,9 @@ on `75f24f7` and pass now.
 - **d. Heatmap/leaderboard over midnight:** a tab left open past midnight still fetches the *new* day's
   heatmap and leaderboard and draws them on the old board. Step 1 fixed only the run path.
   `src/client/screens/PlayScreen.tsx` (`openHeatmap`), `src/client/components/LeaderboardSheet.tsx`.
+  ✅ **Done (Step 4):** both compare the response's `parkNumber` with the park on screen. On mismatch:
+  toast "A new park just opened. Loading it now.", close, and reload the daily (same path as `DAY_CHANGED`).
+  Safe because both are daily-only (`!isPractice`). No automated test (no component test setup).
 
 ### 1. ✅ Run finished after UTC midnight is silently dropped
 - **Status:** Done. Server returns `409 DAY_CHANGED`; `PlayScreen` shows a toast, goes back to planning
@@ -232,7 +241,57 @@ still a good, harmless change.
 
 ---
 
-## Step 4 — Scale and reliability
+## Step 4 — Scale and reliability — ✅ DONE 2026-12-01
+
+Tests in `server.test.ts` (`Step 4 scale & reliability`): items 8, 9, 10, 11 and follow-up a. All five fail on
+the previous commit (`b26cee0`). 151/151 tests pass, typecheck clean, build OK, `devvit.json` checked against
+Devvit's schema (`@devvit/shared-types/schemas/config-file.v1.json`). Not committed.
+Client changes (item 12, follow-ups b and d) have no automated tests (no component test setup); checked by reading the code.
+
+### Review log (independent review, 2026-12-01)
+- `npx vitest run` → 151/151 pass; `npx tsc --build --force` → clean.
+- Scenario script (real `createApp()`, fake Redis extended with `hSet`, tx `expire`/`unwatch`):
+  - **Item 8:** rank vs brute force on 20 random leaderboards × 200 players (5 step counts, random finish
+    times) → **0/800 wrong**, every rank lookup reads ≤ 1 row. 5000 players at par + 1 slower: rows read per
+    request went `/daily` 5000 → **1**, `/heatmap` 5000 → **0**, `/leaderboard` 5010 → **11** (the top 10 + 1).
+  - **Item 9:** after real runs, `best:` / `lb:` / `avatars:` have an 8-day TTL (691200 s); `streak:` has none.
+    (`heat:` TTL is covered by the agent's test.)
+  - **Item 11:** 5 real escapes, then leaderboard open → **0** snoovatar calls (was 10). Players seeded
+    without a stored avatar still get a live lookup, as designed (only matters on the day this ships).
+  - **Regression:** Steps 1–3 scenarios unchanged (rollover 409, concurrent runs 0/50 wrong in both `exec`
+    modes, anonymous 35/35 → 200, share/flair once, tamper cases, 14-day rotation escapes at par).
+- Code review: rank math is right (scores are `steps + time/1e15`, time fraction ≈ 0.0018, so
+  `[steps, steps + 0.5]` holds exactly one step count, and the first member's zRank = players with fewer steps).
+  `expire` is queued inside the run transaction, so it can't bring back the item-2 race. `unwatch` on read
+  failure closes follow-up a. Client: the server answer is applied right after the fetch (item 12), progress only
+  moves forward by `attemptsCount`, and heatmap/leaderboard detect a park change (follow-up d). All
+  match the code.
+- **Verdict:** Items 8–12 and follow-ups a, b, d meet their goals. Accepted. **Not committed yet.**
+- **Still needed (not blockers for the code):**
+  1. **Team decision (N8):** the new cron posts once a day in *every* subreddit where the app is installed,
+     including the demo subreddit during judging. Keep it or delete the `scheduler` block in `devvit.json`.
+  2. **Verify on Devvit:** that the cron really fires at 00:00 UTC, and a quick manual run in a real browser of
+     rewind mid-run, heatmap/leaderboard across midnight, and the `DAY_CHANGED` reload. None of the client
+     changes from Steps 1–4 have automated tests; `devvit playtest` needs a Reddit login.
+  3. **Follow-up c** (rollover detected by park number, not `dayKey`) is still open; no live impact with 7 parks.
+
+### PRD check (PRD.md, 2026-12-01)
+- **R14 / R20 (P0) — escape screen rank, daily leaderboard:** ✅ rank stays exact and drops the old
+  100,000-row cap (item 8); leaderboard ordering and ties are unchanged (existing tie test still passes).
+- **R21 (P0) — heatmap:** ✅ unchanged data; it can no longer draw the next day's heatmap on the old board (follow-up d).
+- **R17 (P0) + acceptance "level changes at the daily reset and is identical for all players":** ✅ kept.
+  This decided item 10: posts are **not** pinned to their creation day (judges' single demo post must roll
+  over daily, and everyone must get the same park), so the title is made date-free instead.
+- **US4 / R13 (P0) — rewind keeps the plan:** ✅ rewinding mid-run no longer loses the server's answer (item 12).
+- **N6 — works when leaderboard/heatmap fail, no console errors:** ✅ avatar-hash read failure → live lookups;
+  avatar write failure is ignored; scheduler failure returns JSON 500. No new console output.
+- **N2 — performance:** ✅ leaderboard open drops from up to 11 Reddit calls to 0 for stored players.
+- **N8 — compliance / app stays private during the hackathon:** ⚠ **team check.** The new cron posts once a
+  day in every subreddit where the app is installed (test sub + demo sub). That is normal Devvit behaviour
+  and needs no extra permission, but it adds a new post to the demo subreddit every day during judging. To
+  turn it off, delete the `scheduler` block from `devvit.json` (the endpoint can stay).
+- **Acceptance "demo post has real play data before judging":** unaffected. Only *today's* data is ever
+  shown, and the 8-day expiry removes only older days.
 
 ### 8. Rank calculation pulls the whole faster part of the leaderboard
 - **Where:** `src/server/storage.ts:181-206` (`computeCompetitionRank`), called from
@@ -243,6 +302,11 @@ still a good, harmless change.
   first member with equal steps; its `zRank` = number strictly better; rank = that + 1. (An escaped user
   is always in that range themselves, so the lookup never comes back empty.) Two small calls. `/api/heatmap` only needs `catchTiles` —
   skip rank there.
+- ✅ **Done.** `computeCompetitionRank` reads at most 1 row: first member in `[steps, steps + 0.5]` (scores
+  are `steps + time/1e15`, so +0.5 stays inside the same step count), then its `zRank`. Falls back to the
+  caller's zRank if the lookup is empty or fails. `safeReadUserProgress(..., { withRank: false })` is used by
+  `/api/heatmap`. Test: 50 players at par + 1 slower → rank 51, every `zRange` returns ≤ 1 row, and
+  `/api/heatmap` makes no `zRange` call.
 
 ### 9. Daily Redis keys never expire
 - **Where:** `src/server/storage.ts:591, 603, 632, 660`
@@ -251,6 +315,9 @@ still a good, harmless change.
   Note: the `best`/`lb`/`heat` writes now go through the run transaction (item 2), so add `expire` to
   `RedisTxLike` and queue it there. The `shared:` and `flair:` keys (item 4, follow-up g) already expire, using
   `DAILY_KEY_TTL_SECONDS` (8 days) exported from `storage.ts`: reuse it here.
+- ✅ **Done.** `expire` added to `RedisTxLike` and queued in the run transaction: `best:` on every run,
+  `lb:` with each new best, `heat:` with each new heat tile. `streak:` keeps no TTL. The new `avatars:` hash
+  (item 11) expires too. Test checks the TTL on all four and that `streak:` has none.
 
 ### 10. No automatic daily post; old posts show the wrong park
 - **Where:** `src/server/app.ts:128-138`, `devvit.json`
@@ -258,10 +325,26 @@ still a good, harmless change.
   park, so last week's "#002 · Can you escape in 10?" post now shows a different park.
 - **Fix:** Add a Devvit `scheduler` cron (00:00 UTC) that calls `createDailyInteractivePost`. Either
   store `post:{postId} → dayKey` at creation and serve that day's park, or use a generic post title.
+- ✅ **Done: generic title + daily cron.**
+  - Title is now `Dino Dash · Today's park: plan your escape, don't get eaten` (`POST_TITLE` in `app.ts`). It has
+    no park number, weekday or par, so it stays true on any day. I didn't pin posts to a day: see the PRD check
+    above (R17, judges' demo post).
+  - `devvit.json` `scheduler.tasks.daily-post` (cron `0 0 * * *`) → `POST /internal/scheduler/daily-post`,
+    which reuses `createDailyInteractivePost`. Returns JSON 200 / 500.
+  - Test: the endpoint creates one post with `POST_TITLE`; the title has no digits or weekday; a failure returns 500.
+  - **Not verified:** that Devvit actually fires the cron at 00:00 UTC; needs `devvit playtest`/upload.
+    See the N8 note in the PRD check.
+  - Trade-off: every daily post has the same title.
 
 ### 11. Leaderboard makes 10 Reddit avatar calls per open
 - **Where:** `src/server/app.ts:437-455`
 - **Fix:** On escape, store the snoovatar URL in hash `avatars:{day}`; leaderboard reads it with one `hGetAll`.
+- ✅ **Done.** Stored when the player enters or improves their leaderboard spot (not on every escape), `''`
+  meaning "no snoovatar". The leaderboard reads `avatars:{day}` once. Only players missing from the hash
+  (escaped before this shipped, or the write failed) cost a live lookup. `hSet` added to `RedisLike`.
+  Test: 3 escapes → opening the leaderboard makes 0 `getSnoovatarUrl` calls; avatars and "none" come out right.
+  **Trade-off:** an avatar changed later that day shows up only after the player improves their spot. One
+  existing test was adjusted for this: the avatar is now set before the escape, not after.
 
 ### 12. Rewinding mid-animation discards the server response
 - **Where:** `src/client/screens/PlayScreen.tsx:217-229, 234-236`
@@ -269,6 +352,10 @@ still a good, harmless change.
   never fires. Server recorded the run but client `attempts`, `hasRun` (heatmap unlock), streak and rank stay stale.
 - **Fix:** Attach `submitted.then(setProgress / setAttempts / setHasRun / error toast)` right after the
   fetch; keep only `setPhase('result')` (awaiting `submitted`) in `onDone`.
+- ✅ **Done** as suggested. Plus: `setProgress` only moves forward (by `attemptsCount`), so a slower response from
+  an earlier run after rewind + re-run can't roll progress back. A `DAY_CHANGED` reloads at once, even mid-animation.
+  The result-mismatch toast stays in `onDone`, since it only matters when the result is shown.
+  No automated test (no component test setup); checked by reading the code.
 
 ---
 

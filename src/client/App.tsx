@@ -360,25 +360,32 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const dismissToast = useCallback(() => setToast(null), []);
 
-  const loadDaily = useCallback((isActive: () => boolean = () => true) => {
-    fetch('/api/daily')
+  /** Resolves false if `/api/daily` could not be loaded (callers decide whether to say so). */
+  const loadDaily = useCallback((isActive: () => boolean = () => true): Promise<boolean> => {
+    return fetch('/api/daily')
       .then(async (response) => {
         if (!response.ok) return null;
         return (await response.json()) as DailyStateResponse;
       })
       .then((data) => {
-        if (isActive() && data?.level) {
-          setDailyState(data);
-        }
+        if (!data?.level) return false;
+        if (isActive()) setDailyState(data);
+        return true;
       })
-      .catch(() => {
-        // Silent fallback on first screen per BRANDGUIDELINE §11.3 / PRD N6.
-      });
+      .catch(() => false); // silent on first screen per BRANDGUIDELINE §11.3 / PRD N6
   }, []);
+
+  // After a DAY_CHANGED, a failed reload would otherwise leave the player on the old park,
+  // getting the "new park" toast on every run with no hint what to do.
+  const reloadAfterDayChange = useCallback(() => {
+    void loadDaily().then((ok) => {
+      if (!ok) setToast(MICROCOPY.dayChangedReloadToast);
+    });
+  }, [loadDaily]);
 
   useEffect(() => {
     let active = true;
-    loadDaily(() => active);
+    void loadDaily(() => active);
     return () => {
       active = false;
     };
@@ -488,7 +495,7 @@ export function App() {
             />
           )}
           {screen === 'play' && (
-            <PlayScreen key={`${playing.level.parkNumber}-${playing.isPractice}`} daily={playing} onToast={setToast} onDayChanged={loadDaily} />
+            <PlayScreen key={`${playing.level.parkNumber}-${playing.isPractice}`} daily={playing} onToast={setToast} onDayChanged={reloadAfterDayChange} />
           )}
         </Suspense>
       </main>

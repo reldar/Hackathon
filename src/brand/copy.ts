@@ -78,6 +78,8 @@ export const MICROCOPY = {
   leaderboardEmpty: 'No escapes yet today. The dinosaurs are undefeated. For now.',
   leaderboardOfflineToast: 'The leaderboard is napping. Your run still counts.',
   dayChangedToast: "A new park just opened. That run was for yesterday's.",
+  dayChangedViewToast: 'A new park just opened. Loading it now.',
+  dayChangedReloadToast: "A new park opened but didn't load. Reload to play it.",
   runMismatchToast: 'The park ranger saw that run differently. Showing the official result.',
 
   // Practice & streaks (BG §14.6)

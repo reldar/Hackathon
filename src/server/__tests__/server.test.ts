@@ -20,6 +20,7 @@ import {
 import {
   FORBIDDEN_RUN_KEYS,
   MAX_ATTEMPT_HISTORY,
+  POST_TITLE,
   RUN_RATE_LIMIT_MAX_PER_MINUTE,
   createApp,
 } from '../app';
@@ -45,7 +46,10 @@ import type {
 
 class InMemoryRedis implements RedisLike {
   public readonly strings = new Map<string, string>();
-  public readonly hashes = new Map<string, Map<string, number>>();
+  public readonly hashes = new Map<string, Map<string, string>>();
+  /** Last TTL (seconds) set per key via expire(). */
+  public readonly expirations = new Map<string, number>();
+  public unwatchCount = 0;
   public readonly zsets = new Map<string, Map<string, number>>();
   public shouldFail = false;
   public writeOpsCount = 0;
@@ -101,8 +105,9 @@ class InMemoryRedis implements RedisLike {
     return next;
   }
 
-  async expire(_key: string, _seconds: number): Promise<void> {
+  async expire(key: string, seconds: number): Promise<void> {
     this.guard();
+    this.expirations.set(key, seconds);
   }
 
   async zAdd(key: string, ...members: ZMemberEntry[]): Promise<number> {
@@ -194,25 +199,37 @@ class InMemoryRedis implements RedisLike {
     this.guard();
     this.writeOpsCount += 1;
     this.bump(key);
+    const hash = this.hashFor(key);
+    const next = Number(hash.get(field) ?? '0') + value;
+    hash.set(field, String(next));
+    return next;
+  }
+
+  async hSet(key: string, fieldValues: { [field: string]: string }): Promise<number> {
+    this.guard();
+    this.writeOpsCount += 1;
+    this.bump(key);
+    const hash = this.hashFor(key);
+    let added = 0;
+    for (const [field, value] of Object.entries(fieldValues)) {
+      if (!hash.has(field)) added += 1;
+      hash.set(field, value);
+    }
+    return added;
+  }
+
+  private hashFor(key: string): Map<string, string> {
     let hash = this.hashes.get(key);
     if (!hash) {
-      hash = new Map<string, number>();
+      hash = new Map<string, string>();
       this.hashes.set(key, hash);
     }
-    const next = (hash.get(field) ?? 0) + value;
-    hash.set(field, next);
-    return next;
+    return hash;
   }
 
   async hGetAll(key: string): Promise<Record<string, string>> {
     this.guard();
-    const hash = this.hashes.get(key);
-    if (!hash) return {};
-    const out: Record<string, string> = {};
-    for (const [field, num] of hash.entries()) {
-      out[field] = String(num);
-    }
-    return out;
+    return Object.fromEntries(this.hashes.get(key) ?? []);
   }
 
   /** WATCH/MULTI/EXEC: exec aborts with null if any watched key was written since watch(). */
@@ -225,6 +242,8 @@ class InMemoryRedis implements RedisLike {
       set: async (k, v) => { queue.push(() => this.set(k, v)); },
       zAdd: async (k, ...m) => { queue.push(() => this.zAdd(k, ...m)); },
       hIncrBy: async (k, f, v) => { queue.push(() => this.hIncrBy(k, f, v)); },
+      expire: async (k, sec) => { queue.push(() => this.expire(k, sec)); },
+      unwatch: async () => { this.unwatchCount += 1; },
       exec: async () => {
         this.guard();
         if (snapshot.some(([k, v]) => (this.versions.get(k) ?? 0) !== v)) {
@@ -703,8 +722,12 @@ describe('Multi-account daily community loop: Heatmap, Leaderboard & Snoovatars 
     const harness = createHarness('2026-11-30T09:00:00.000Z');
     const { app, reddit } = harness;
 
-    // u_slower_early escapes in 12 steps at 09:00:00
+    // u_slower_early escapes in 12 steps at 09:00:00 (avatar is captured at escape time)
     reddit.currentUsername = 'u_slower_early';
+    reddit.snoovatars.set(
+      'u_slower_early',
+      'https://i.redd.it/snoovatar/slower.png',
+    );
     await postJson(app, '/api/run', { moves: PARK_1_SLOWER_ESCAPE_MOVES });
 
     // u_par_first escapes in 10 steps at 09:00:05
@@ -750,10 +773,6 @@ describe('Multi-account daily community loop: Heatmap, Leaderboard & Snoovatars 
 
     // Check pinned userEntry for u_slower_early (outside top 10, 12th overall behind 11 10-step players -> rank 12)
     reddit.currentUsername = 'u_slower_early';
-    reddit.snoovatars.set(
-      'u_slower_early',
-      'https://i.redd.it/snoovatar/slower.png',
-    );
     const outsideLbRes = await app.request('/api/leaderboard');
     const outsideLb = (await outsideLbRes.json()) as LeaderboardResponse;
     expect(outsideLb.entries).toHaveLength(10);
@@ -1025,9 +1044,7 @@ describe('Graceful Redis & Reddit error handling + internal Devvit endpoints (N6
     expect(await menuRes.json()).toEqual({
       navigateTo: 'https://reddit.com/r/dinodashtest/comments/t3_post_1',
     });
-    expect(reddit.customPosts[0]?.title).toBe(
-      'Dino Dash #001 · Monday park · Can you escape in 10?',
-    );
+    expect(reddit.customPosts[0]?.title).toBe(POST_TITLE);
 
     const installRes = await postJson(app, '/internal/triggers/on-app-install', {
       type: 'OnAppInstall',
@@ -1279,5 +1296,79 @@ describe('Step 2 follow-ups: share counter, flair retry, Redis-down share', () =
     expect(res.status).toBe(200);
     expect((await res.json()) as ShareCommentResponse).toMatchObject({ posted: false, useClipboardFallback: true });
     expect(reddit.comments).toHaveLength(0);
+  });
+});
+
+describe('Step 4 scale & reliability', () => {
+  it('(8) ranks with tiny Redis reads however many players are faster, and /api/heatmap skips rank', async () => {
+    const { app, redis, reddit } = createHarness('2026-11-30T12:00:00.000Z');
+    for (let i = 0; i < 50; i += 1) {
+      reddit.currentUsername = `par_${i}`;
+      await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
+    }
+    reddit.currentUsername = 'slow_ranger';
+    const zRangeSpy = vi.spyOn(redis, 'zRange');
+
+    const run = (await (await postJson(app, '/api/run', { moves: PARK_1_SLOWER_ESCAPE_MOVES })).json()) as SubmitRunResponse;
+    const daily = (await (await app.request('/api/daily')).json()) as DailyStateResponse;
+    expect(run.userProgress.rank).toBe(51);
+    expect(daily.userProgress.rank).toBe(51);
+    for (const call of zRangeSpy.mock.results) {
+      expect(((await call.value) as ZMemberEntry[]).length).toBeLessThanOrEqual(1);
+    }
+
+    zRangeSpy.mockClear();
+    await app.request('/api/heatmap');
+    expect(zRangeSpy).not.toHaveBeenCalled();
+  });
+
+  it('(9) expires per-day keys after 8 days but keeps the streak', async () => {
+    const harness = createHarness('2026-11-30T12:00:00.000Z');
+    const { app, redis } = harness;
+    await postJson(app, '/api/run', { moves: PARK_1_CAUGHT_MOVES });
+    harness.advanceMs(3_000);
+    await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
+
+    const ttl = 8 * 86_400;
+    expect(redis.expirations.get(bestKey('2026-11-30', 'ranger_alice'))).toBe(ttl);
+    expect(redis.expirations.get(lbKey('2026-11-30'))).toBe(ttl);
+    expect(redis.expirations.get(heatKey('2026-11-30'))).toBe(ttl);
+    expect(redis.expirations.get('avatars:2026-11-30')).toBe(ttl);
+    expect(redis.expirations.has(streakKey('ranger_alice'))).toBe(false);
+  });
+
+  it('(10) the daily scheduler task creates a post whose title stays true on later days', async () => {
+    const { app, reddit } = createHarness('2026-11-30T00:00:05.000Z');
+    const res = await postJson(app, '/internal/scheduler/daily-post', {});
+    expect(res.status).toBe(200);
+    expect(reddit.customPosts).toHaveLength(1);
+    expect(reddit.customPosts[0]?.title).toBe(POST_TITLE);
+    expect(POST_TITLE).not.toMatch(/#\d|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|\b\d+\b/);
+
+    reddit.failSubmitPost = true;
+    expect((await postJson(app, '/internal/scheduler/daily-post', {})).status).toBe(500);
+  });
+
+  it('(11) opening the leaderboard makes no Reddit avatar calls for players stored on escape', async () => {
+    const { app, reddit } = createHarness('2026-11-30T12:00:00.000Z');
+    for (const name of ['rex_fan', 'raptor_dodger', 'no_avatar']) {
+      reddit.currentUsername = name;
+      if (name !== 'no_avatar') reddit.snoovatars.set(name, `https://i.redd.it/snoovatar/${name}.png`);
+      await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
+    }
+    const avatarSpy = vi.spyOn(reddit, 'getSnoovatarUrl');
+
+    const lb = (await (await app.request('/api/leaderboard')).json()) as LeaderboardResponse;
+    expect(avatarSpy).not.toHaveBeenCalled();
+    expect(lb.entries.find((e) => e.username === 'rex_fan')?.snoovatarUrl).toBe('https://i.redd.it/snoovatar/rex_fan.png');
+    expect(lb.entries.find((e) => e.username === 'no_avatar')?.snoovatarUrl).toBeUndefined();
+  });
+
+  it('(follow-up a) closes the WATCH when stored progress is corrupt', async () => {
+    const { app, redis } = createHarness('2026-11-30T12:00:00.000Z');
+    await redis.set(bestKey('2026-11-30', 'ranger_alice'), '{not json');
+    const res = await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
+    expect(res.status).toBe(200);
+    expect(redis.unwatchCount).toBe(1);
   });
 });

@@ -54,6 +54,7 @@ export interface RedisLike {
   zCard(key: string): Promise<number>;
   hIncrBy(key: string, field: string, value: number): Promise<number>;
   hGetAll(key: string): Promise<Record<string, string>>;
+  hSet(key: string, fieldValues: { [field: string]: string }): Promise<number>;
   watch(...keys: string[]): Promise<RedisTxLike>;
 }
 
@@ -63,8 +64,15 @@ export interface RedisTxLike {
   set(key: string, value: string): Promise<unknown>;
   zAdd(key: string, ...members: ZMemberEntry[]): Promise<unknown>;
   hIncrBy(key: string, field: string, value: number): Promise<unknown>;
+  expire(key: string, seconds: number): Promise<unknown>;
   /** Null or empty when a watched key changed and the transaction was aborted. */
   exec(): Promise<unknown[] | null>;
+  unwatch(): Promise<unknown>;
+}
+
+/** `avatars:{day}` hash of username → snoovatar URL ('' = none), filled on escape for the leaderboard. */
+export function avatarsKey(dayKey: string): string {
+  return `avatars:${dayKey}`;
 }
 
 export interface RedditLike {
@@ -189,8 +197,10 @@ export function assignCompetitionRanks(
 }
 
 /**
- * Computes standard competition rank for `steps` in `lb:{day}`:
- * `1 + (number of players with strictly fewer steps, i.e. score <= steps - 0.5)`.
+ * Computes standard competition rank for `steps` in `lb:{day}`: 1 + number of players with fewer steps.
+ * Scores are `steps + time/1e15`, so the first member scoring in [steps, steps + 0.5] is the earliest
+ * player tied on `steps`, and its 0-based zRank is exactly the count of strictly better players.
+ * Two small calls regardless of leaderboard size.
  */
 export async function computeCompetitionRank(
   redis: RedisLike,
@@ -199,23 +209,18 @@ export async function computeCompetitionRank(
   zRankFallback?: number,
 ): Promise<number> {
   const cleanSteps = Math.max(1, Math.trunc(steps));
-  if (cleanSteps <= 1) {
-    return 1;
-  }
+  const fallback = zRankFallback !== undefined ? zRankFallback + 1 : 1;
 
   try {
-    const strictlyBetter = await redis.zRange(
-      lbKey(dayKey),
-      0,
-      cleanSteps - 0.5,
-      {
-        by: 'score',
-        limit: { offset: 0, count: 100_000 },
-      },
-    );
-    return strictlyBetter.length + 1;
+    const [firstTied] = await redis.zRange(lbKey(dayKey), cleanSteps, cleanSteps + 0.5, {
+      by: 'score',
+      limit: { offset: 0, count: 1 },
+    });
+    if (!firstTied) return fallback;
+    const strictlyBetter = await redis.zRank(lbKey(dayKey), firstTied.member);
+    return strictlyBetter !== undefined ? strictlyBetter + 1 : fallback;
   } catch {
-    return zRankFallback !== undefined ? zRankFallback + 1 : 1;
+    return fallback;
   }
 }
 
@@ -410,6 +415,7 @@ export async function safeReadUserProgress(
   dayKey: string,
   yesterdayKey: string,
   username: string | null,
+  options: { readonly withRank?: boolean } = {},
 ): Promise<UserDailyProgress> {
   if (!username) return EMPTY_PROGRESS;
 
@@ -441,7 +447,7 @@ export async function safeReadUserProgress(
         ? Math.trunc(parsed.rank)
         : null;
 
-    if (escaped && bestSteps !== null) {
+    if (escaped && bestSteps !== null && options.withRank !== false) {
       rank = await computeCompetitionRank(
         redis,
         dayKey,
@@ -543,15 +549,22 @@ export async function recordDailyRunInRedis(
     // clobbering each other's attempts, best steps or leaderboard score.
     for (let attempt = 0; attempt < RECORD_RUN_MAX_TX_ATTEMPTS; attempt += 1) {
       const tx = await redis.watch(best);
-      const [rawBest, rawStreak] = await Promise.all([
-        redis.get(best),
-        redis.get(streakKey(username)),
-      ]);
+      let rawStreak: string | undefined;
+      let prevParsed: Partial<UserDailyProgress> | null;
+      try {
+        let rawBest: string | undefined;
+        [rawBest, rawStreak] = await Promise.all([
+          redis.get(best),
+          redis.get(streakKey(username)),
+        ]);
+        prevParsed = rawBest ? (JSON.parse(rawBest) as Partial<UserDailyProgress>) : null;
+      } catch (error) {
+        // Close the WATCH now instead of leaving it open until Devvit times it out.
+        await tx.unwatch().catch(() => undefined);
+        throw error;
+      }
 
       const storedStreak = parseStreakRecord(rawStreak);
-      const prevParsed = rawBest
-        ? (JSON.parse(rawBest) as Partial<UserDailyProgress>)
-        : null;
 
       const prevAttempts =
         prevParsed &&
@@ -630,16 +643,20 @@ export async function recordDailyRunInRedis(
         catchTiles,
       };
 
+      // Per-day keys expire after DAILY_KEY_TTL_SECONDS; the cross-day streak key is kept.
       await tx.multi();
       await tx.set(best, JSON.stringify(storedProgress));
+      await tx.expire(best, DAILY_KEY_TTL_SECONDS);
       if (newLeaderboardScore !== null) {
         await tx.zAdd(lbKey(dayKey), { member: username, score: newLeaderboardScore });
+        await tx.expire(lbKey(dayKey), DAILY_KEY_TTL_SECONDS);
       }
       if (nextStreakRecord) {
         await tx.set(streakKey(username), JSON.stringify(nextStreakRecord));
       }
       if (newHeatTile) {
         await tx.hIncrBy(heatKey(dayKey), newHeatTile, 1);
+        await tx.expire(heatKey(dayKey), DAILY_KEY_TTL_SECONDS);
       }
       // An aborted EXEC (watched key changed) may come back null/[] or throw: both mean retry.
       const committed = await tx.exec().catch(() => null);
@@ -649,6 +666,17 @@ export async function recordDailyRunInRedis(
       if (escaped && bestSteps !== null) {
         const zRank = await redis.zRank(lbKey(dayKey), username);
         rank = await computeCompetitionRank(redis, dayKey, bestSteps, zRank);
+      }
+
+      if (newLeaderboardScore !== null) {
+        // One Reddit call per leaderboard entry/improvement, so opening the leaderboard needs none.
+        try {
+          const url = (await reddit.getSnoovatarUrl(username)) ?? '';
+          await redis.hSet(avatarsKey(dayKey), { [username]: url });
+          await redis.expire(avatarsKey(dayKey), DAILY_KEY_TTL_SECONDS);
+        } catch {
+          // Leaderboard falls back to a live lookup for players missing from the hash.
+        }
       }
 
       let flairUpdated: boolean | undefined;

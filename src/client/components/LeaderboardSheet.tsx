@@ -6,6 +6,9 @@ import { X } from './Icons';
 export interface LeaderboardSheetProps {
   readonly onClose: () => void;
   readonly onToast: (message: string) => void;
+  /** Park on screen; a leaderboard for another park means UTC midnight passed. */
+  readonly parkNumber: number;
+  readonly onDayChanged?: () => void;
 }
 
 const LB_CSS = `
@@ -63,13 +66,15 @@ function Row({ entry, pinned = false }: { entry: LeaderboardEntry; pinned?: bool
 }
 
 /** Today's best escapes (M5 · R20, BG §16.2): top 10 + your pinned row. */
-export function LeaderboardSheet({ onClose, onToast }: LeaderboardSheetProps) {
+export function LeaderboardSheet({ onClose, onToast, parkNumber, onDayChanged }: LeaderboardSheetProps) {
   const [data, setData] = useState<LeaderboardResponse | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const onToastRef = useRef(onToast);
   onToastRef.current = onToast;
+  const dayChangedRef = useRef({ parkNumber, onDayChanged });
+  dayChangedRef.current = { parkNumber, onDayChanged };
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -79,7 +84,17 @@ export function LeaderboardSheet({ onClose, onToast }: LeaderboardSheetProps) {
         if (!r.ok) throw new Error('leaderboard');
         return (await r.json()) as LeaderboardResponse;
       })
-      .then((json) => active && setData(json))
+      .then((json) => {
+        if (!active) return;
+        if (json.parkNumber !== dayChangedRef.current.parkNumber) {
+          // Tab left open past UTC midnight: this is the new park's board, not the one on screen.
+          onToastRef.current(MICROCOPY.dayChangedViewToast);
+          onCloseRef.current();
+          dayChangedRef.current.onDayChanged?.();
+          return;
+        }
+        setData(json);
+      })
       .catch(() => {
         if (!active) return;
         onToastRef.current(MICROCOPY.leaderboardOfflineToast);

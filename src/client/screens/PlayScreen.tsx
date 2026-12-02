@@ -195,6 +195,26 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
       })
       .catch((): { ok: false; message?: string; code?: string } => ({ ok: false }));
 
+    // Apply the server's answer as soon as it arrives, not in onDone: rewinding mid-animation stops
+    // the controller, so onDone never fires and a recorded run would leave attempts/heatmap/rank stale.
+    const applied = submitted.then((outcome) => {
+      if (!outcome.ok && outcome.code === 'DAY_CHANGED') {
+        onToast(MICROCOPY.dayChangedToast);
+        onDayChanged?.(); // the new park remounts this screen once it loads
+        return outcome;
+      }
+      if (outcome.ok) {
+        const next = outcome.data.userProgress;
+        // A slower response from an earlier run (rewind + re-run) must not roll progress back.
+        setProgress((prev) => (prev && prev.attemptsCount > next.attemptsCount ? prev : next));
+      } else if (!isPractice) {
+        onToast(outcome.message ?? MICROCOPY.leaderboardOfflineToast);
+      }
+      setAttempts((n) => n + 1);
+      setHasRun(true);
+      return outcome;
+    });
+
     setSelected(null);
     setMessage(null);
     setHintVisible(false);
@@ -219,27 +239,18 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
       onDone: () => {
         skippingRef.current = false;
         soundEngine.playOutcome(local, level.par);
-        void submitted.then((outcome) => {
+        void applied.then((outcome) => {
           if (!outcome.ok && outcome.code === 'DAY_CHANGED') {
-            // Run was not recorded; back to planning while the new park loads (remounts this screen).
-            onToast(MICROCOPY.dayChangedToast);
+            // Run was not recorded: back to planning (if the new park hasn't replaced this screen yet).
             setFrame(null);
             setResult(null);
             setPhase('plan');
-            onDayChanged?.();
             return;
           }
-          if (outcome.ok) {
-            setProgress(outcome.data.userProgress);
-            if (outcome.data.result.escaped !== local.escaped || outcome.data.isPractice !== isPractice) {
-              onToast(MICROCOPY.runMismatchToast);
-              setResult(outcome.data.result);
-            }
-          } else if (!isPractice) {
-            onToast(outcome.message ?? MICROCOPY.leaderboardOfflineToast);
+          if (outcome.ok && (outcome.data.result.escaped !== local.escaped || outcome.data.isPractice !== isPractice)) {
+            onToast(MICROCOPY.runMismatchToast);
+            setResult(outcome.data.result);
           }
-          setAttempts((n) => n + 1);
-          setHasRun(true);
           setPhase('result');
         });
       },
@@ -317,12 +328,19 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
     try {
       const r = await fetch('/api/heatmap');
       if (!r.ok) throw new Error('heatmap');
-      setHeatmap((await r.json()) as HeatmapResponse);
+      const data = (await r.json()) as HeatmapResponse;
+      // Tab left open past UTC midnight: the server answers for the new park; don't draw it on this board.
+      if (data.parkNumber !== level.parkNumber) {
+        onToast(MICROCOPY.dayChangedViewToast);
+        onDayChanged?.();
+        return;
+      }
+      setHeatmap(data);
       setShowHeatmap(true);
     } catch {
       onToast(MICROCOPY.genericError);
     }
-  }, [onToast]);
+  }, [onToast, onDayChanged, level.parkNumber]);
 
   const seeHeatmap = useCallback(() => {
     rewind();
@@ -439,7 +457,14 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
           onToast={onToast}
         />
       )}
-      {lbOpen && <LeaderboardSheet onClose={() => setLbOpen(false)} onToast={onToast} />}
+      {lbOpen && (
+        <LeaderboardSheet
+          parkNumber={level.parkNumber}
+          onClose={() => setLbOpen(false)}
+          onToast={onToast}
+          {...(onDayChanged ? { onDayChanged } : {})}
+        />
+      )}
     </div>
   );
 }
