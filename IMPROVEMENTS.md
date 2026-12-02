@@ -169,7 +169,23 @@ already worked; f is enforced by the typecheck. 145/145 tests pass, typecheck cl
 
 ---
 
-## Step 3 — Fairness (before a real public launch; fine for hackathon judging)
+## Step 3 — Fairness (before a real public launch; fine for hackathon judging) — ⏸ DEFERRED until after judging
+
+**Decision (2026-12-01):** implemented, then reverted at the team's request. The fix conflicts with PRD R24 /
+US9 (P0) and the README/DEVPOST promise that judges can "sample all 7 parks right away, including offline".
+With it, the archive on 2026-12-01 shows only Park #001, and all 7 parks are only open from 2026-12-06.
+No Step 3 *gating* code is in the tree; Steps 1–2 are on branch `fix/step-1-2-data-loss` (`8eb0d2e`).
+**Done since (judging-safe):** the `DAY_CHANGED` check now runs before the park lookup (see notes below). The
+archive and practice still offer all 7 parks, as promised to judges.
+
+**Review of the revert (independent, 2026-12-01):** verified. Code is identical to `8eb0d2e` (only this file
+differs), 145/145 tests pass. PRD R24 is P0, and README.md:53 / DEVPOST.md:47,59 promise all 7 parks
+"anytime, including offline", so deferring is the right call for judging. Client bundle leak confirmed:
+`dist/client/default.js` contains `parkNumber:1`…`parkNumber:7` with full grids. That only matters once
+Step 3 is done (today every park is open by design). One correction to the notes below: yesterday's park
+equals tomorrow's only in a **2-park pool** (the test pool). With the 7 shipped parks it never does, even
+after cycling, so the 404-instead-of-409 risk is test-only. Moving the `DAY_CHANGED` check first is
+still a good, harmless change.
 
 ### 7. Tomorrow's daily is playable in today's archive
 - **Where:** `src/server/levels.ts:174-221` (`getArchiveParks`), `selectDailyLevel` (cycles 7 parks)
@@ -179,6 +195,40 @@ already worked; f is enforced by the typecheck. 145/145 tests pass, typecheck cl
 - **Evidence:** Tomorrow's park #3 listed in today's archive with dayKey `2026-11-25`.
 - **Fix:** Stop cycling. Index parks by days since `DAILY_EPOCH_UTC_MS`; archive = only parks whose
   day already passed. Requires authoring new parks before day 8.
+- **Notes from the reverted attempt (reuse when picking this up; tested, 146/146 passed):**
+  - `selectDailyLevel` needs no change: for days 0..6 it already serves one new park per day. The fix is
+    entirely in what the archive and practice endpoints allow.
+  - `getArchiveParks`: walk back days 1..pool.length-1 from today and stop at `DAILY_EPOCH_UTC_MS`
+    (nothing ran before launch). List each park that `selectDailyLevel` served on that day, dated by that
+    day, and **never tomorrow's park**. Once the parks cycle (day 7+), this still hides tomorrow's park.
+  - **Also gate practice, not just the list:** `/api/daily?park=N` and `/api/run {parkNumber}` used
+    `findLevelByParkNumber`, which serves *any* park. Add `findOpenPark` (today's park or in the archive,
+    else `404 PARK_NOT_FOUND` "That park is not open yet.").
+  - ✅ **Done now (2026-12-01, judging-safe):** the `DAY_CHANGED` check in `/api/run` runs **before** the park
+    lookup, so a daily run for a park the server won't serve gets `409` (client reloads), not `404`. Practice
+    runs for unknown parks still get `404`. Test: `answers DAY_CHANGED before looking the park up…` (fails on
+    the old order). 146/146 tests pass, typecheck clean, build OK. Not committed.
+    *Corrected per review:* the 404-instead-of-409 risk is **test-only**. Yesterday's park equals tomorrow's only
+    when the pool size divides 2 (the 2-park `DEFAULT_LEVELS`), never with the 7 shipped parks, even after cycling.
+    My earlier note ("true for any pool once it cycles") was wrong.
+    **Reviewed (independent, 2026-12-01): accepted.** 146/146 pass, typecheck clean. The check sits after the
+    integer validation, so bad park numbers (`1.5`, `0`, strings) still get `400`; with no `parkNumber` it
+    behaves as before. Scenario re-run: rollover `409`, tamper cases unchanged (`parkNumber 999` without
+    `isPractice` still `404`), Steps 1–2 scenarios unchanged, 14-day rotation escapes at par daily.
+    Only behaviour change: a *daily* run naming a park that doesn't exist now gets `409 DAY_CHANGED` instead of
+    `404`. The real client never sends that, and after a reload it sends today's park, so there's no reload loop.
+    No live impact today; it's groundwork for when Step 3 is redone.
+  - **Client bundle leak (not in the original audit):** `App.tsx` and `ArchiveScreen.tsx` import `LEVELS`, so
+    all 7 parks are in `dist/client/default.js`. Anyone can read tomorrow's board in devtools.
+    `ArchiveScreen` also lists every park when `/api/daily` fails. Fix: `ArchiveScreen` lists only the
+    server's `archiveParks` and loads the board via `/api/daily?park=N` on pick; `App.tsx` imports only
+    `park-001.json` for the offline fallback. Verified: client bundle then contains only park #1.
+  - Tests to update: the 2-park pool (`DEFAULT_LEVELS`) has no archive park on any day (yesterday's is
+    always tomorrow's), so the practice-isolation test needs a 3-park pool on day 1, and the
+    launch-day `archiveParks` length becomes 0. Item 14 (test against the shipped `LEVELS`) makes this easier.
+  - Update README.md:53 and DEVPOST.md:47/59 ("all 7 parks playable anytime, including offline").
+  - Still open: what to serve on day 7+ if no new parks are authored (the cycling fallback brings back
+    memorised boards).
 
 ---
 

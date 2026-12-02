@@ -1160,6 +1160,17 @@ describe('Step 1 data-loss fixes: midnight rollover, concurrent runs, anonymous 
     }
   });
 
+  it('answers DAY_CHANGED before looking the park up, so a daily run for an unservable park is not a 404', async () => {
+    const { app, redis } = createHarness('2026-11-30T12:00:00.000Z');
+    const res = await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES, parkNumber: 99, isPractice: false });
+
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as ApiErrorResponse).code).toBe('DAY_CHANGED');
+    expect(redis.writeOpsCount).toBe(0);
+    // Practice runs for unknown parks are still rejected as not found.
+    expect((await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES, parkNumber: 99, isPractice: true })).status).toBe(404);
+  });
+
   it('does not rate-limit logged-out players through a shared anonymous bucket', async () => {
     const { app, reddit } = createHarness('2026-11-30T11:00:10.000Z');
     reddit.currentUsername = undefined;

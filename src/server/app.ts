@@ -327,6 +327,23 @@ export function createApp(deps: AppDependencies): Hono {
         );
       }
 
+      // A daily run loaded before UTC midnight but submitted after it: tell the client instead of
+      // silently filing it as practice. Checked before the park lookup so it holds even for a park
+      // the server won't serve (e.g. once the archive hides unreleased parks, IMPROVEMENTS.md item 7).
+      if (
+        rawBody.isPractice === false &&
+        rawBody.parkNumber !== todayLevel.parkNumber
+      ) {
+        return c.json<ApiErrorResponse>(
+          {
+            status: 'error',
+            code: 'DAY_CHANGED',
+            message: 'A new park just opened. Loading it now.',
+          },
+          409,
+        );
+      }
+
       const found = findLevelByParkNumber(levels, rawBody.parkNumber);
       if (!found) {
         return c.json<ApiErrorResponse>(
@@ -339,22 +356,6 @@ export function createApp(deps: AppDependencies): Hono {
         );
       }
       targetLevel = found;
-    }
-
-    // A daily run loaded before UTC midnight but submitted after it: tell the client instead of
-    // silently filing it as practice.
-    if (
-      rawBody.isPractice === false &&
-      targetLevel.parkNumber !== todayLevel.parkNumber
-    ) {
-      return c.json<ApiErrorResponse>(
-        {
-          status: 'error',
-          code: 'DAY_CHANGED',
-          message: 'A new park just opened. Loading it now.',
-        },
-        409,
-      );
     }
 
     const isPractice =
