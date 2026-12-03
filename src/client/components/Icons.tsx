@@ -4,6 +4,7 @@ import {
   ArrowLeft as LucideArrowLeft,
   ArrowRight as LucideArrowRight,
   ArrowUp as LucideArrowUp,
+  BookOpen as LucideBookOpen,
   Calendar as LucideCalendar,
   Check as LucideCheck,
   Copy as LucideCopy,
@@ -298,6 +299,7 @@ function wrapLucideIcon(
 }
 
 export const ArrowUp = wrapLucideIcon(LucideArrowUp, "ArrowUp");
+export const BookOpen = wrapLucideIcon(LucideBookOpen, "BookOpen");
 export const ArrowDown = wrapLucideIcon(LucideArrowDown, "ArrowDown");
 export const ArrowLeft = wrapLucideIcon(LucideArrowLeft, "ArrowLeft");
 export const ArrowRight = wrapLucideIcon(LucideArrowRight, "ArrowRight");

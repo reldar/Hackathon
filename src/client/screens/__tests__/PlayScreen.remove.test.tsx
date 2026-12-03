@@ -68,6 +68,13 @@ describe('PlayScreen: removing a selected step', () => {
     expect(button('Undo last step').disabled).toBe(true);
   });
 
+  it('labels the in-place action Hide/Wait in controls and the timeline', () => {
+    expect(button('Plan hide/wait').textContent).toContain('Hide/Wait');
+    click('Plan hide/wait');
+    expect(button('Step 1: hide/wait')).toBeTruthy();
+    expect(container.textContent).toContain('Hide/Wait only hides you on a fern.');
+  });
+
   it('lets the next arrow add a new step instead of overwriting another slot', () => {
     // Park #001's par path starts D U L, so these three are legal.
     click('Plan step down');
@@ -93,6 +100,14 @@ describe('PlayScreen: Clear all and select mode', () => {
     click('Plan step left'); // D U L L
     expect(planned()).toBe('4 of 14 steps planned');
   };
+
+  it('deletes the last planned step with the timeline button', () => {
+    planFour();
+    click('Delete last');
+    expect(planned()).toBe('3 of 14 steps planned');
+    expect(button('Step 3: left')).toBeTruthy();
+    expect(button('Step 4: empty')).toBeTruthy();
+  });
 
   it('Clear all opens an "Are you sure?" pop-up; "Yes, clear" empties the plan', () => {
     planFour();

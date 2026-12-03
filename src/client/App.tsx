@@ -8,7 +8,7 @@ import {
 } from '../shared/types';
 import { soundEngine } from './audio/synth';
 import { useFrameTheme } from './brand/theme';
-import { ArrowLeft, FootprintTrailIcon, Info, Volume2, VolumeX } from './components/Icons';
+import { ArrowLeft, BookOpen, FootprintTrailIcon, Info, Volume2, VolumeX } from './components/Icons';
 import { Toast } from './components/Toast';
 import { StartScreen } from './screens/StartScreen';
 
@@ -18,10 +18,13 @@ const loadArchiveScreen = () =>
   import('./screens/ArchiveScreen').then((m) => ({ default: m.ArchiveScreen }));
 const loadHowToPlayModal = () =>
   import('./components/HowToPlayModal').then((m) => ({ default: m.HowToPlayModal }));
+const loadParkGuideModal = () =>
+  import('./components/ParkGuideModal').then((m) => ({ default: m.ParkGuideModal }));
 
 const PlayScreen = lazy(loadPlayScreen);
 const ArchiveScreen = lazy(loadArchiveScreen);
 const HowToPlayModal = lazy(loadHowToPlayModal);
+const ParkGuideModal = lazy(loadParkGuideModal);
 
 type Screen = 'start' | 'archive' | 'play';
 
@@ -360,6 +363,7 @@ export function App() {
   const [practice, setPractice] = useState<DailyStateResponse | null>(null);
   const [muted, setMuted] = useState<boolean>(() => soundEngine.isMuted());
   const [infoOpen, setInfoOpen] = useState(false);
+  const [parkGuideOpen, setParkGuideOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const dismissToast = useCallback(() => setToast(null), []);
 
@@ -454,9 +458,23 @@ export function App() {
               type="button"
               className="dd-icon-btn"
               aria-label={MICROCOPY.howToPlayButton}
-              onClick={() => setInfoOpen(true)}
+              onClick={() => {
+                setParkGuideOpen(false);
+                setInfoOpen(true);
+              }}
             >
               <Info size={22} />
+            </button>
+            <button
+              type="button"
+              className="dd-icon-btn"
+              aria-label="Park guide"
+              onClick={() => {
+                setInfoOpen(false);
+                setParkGuideOpen(true);
+              }}
+            >
+              <BookOpen size={22} />
             </button>
             <button
               type="button"
@@ -505,6 +523,11 @@ export function App() {
       {infoOpen && (
         <Suspense fallback={null}>
           <HowToPlayModal open={infoOpen} onClose={() => setInfoOpen(false)} />
+        </Suspense>
+      )}
+      {parkGuideOpen && (
+        <Suspense fallback={null}>
+          <ParkGuideModal open={parkGuideOpen} onClose={() => setParkGuideOpen(false)} />
         </Suspense>
       )}
       <Toast message={toast} onDismiss={dismissToast} />

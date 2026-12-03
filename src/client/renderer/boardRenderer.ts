@@ -199,6 +199,8 @@ export interface BoardRenderOptions {
    * while planning. Player-only: dino moves never affect where the ranger walks, so it spoils nothing.
    */
   readonly planPath?: readonly Coord[] | null;
+  /** Zero-based timeline indices to emphasize on the board (used by select-to-delete mode). */
+  readonly highlightedPlanSteps?: readonly number[] | null;
   /** Optional animation & effect overrides from `playbackController.ts` (H6). */
   readonly effects?: BoardRenderEffects;
 }
@@ -577,6 +579,7 @@ function drawVisionCones(
       ctx.setLineDash([4.5 * s, 3 * s]);
       ctx.strokeRect(tx + inset, ty + inset, tilePx - inset * 2, tilePx - inset * 2);
     }
+
   }
 
   ctx.setLineDash([]);
@@ -769,6 +772,7 @@ function drawPlanPathLayer(
   ctx: CanvasRenderingContext2D,
   start: Coord,
   path: readonly Coord[],
+  highlightedPlanSteps: readonly number[] | null,
   tilePx: number,
 ): void {
   if (path.length === 0) return;
@@ -814,6 +818,52 @@ function drawPlanPathLayer(
     ctx.stroke();
     ctx.fillStyle = isFinal ? color.white : color.canopy900;
     ctx.fillText(String(step), bx, by + stroke * 0.25);
+  }
+
+  // Select-to-delete: emphasize the exact plan steps on the board, not only in the timeline.
+  if (highlightedPlanSteps && highlightedPlanSteps.length > 0) {
+    const highlightedByTile = new Map<TileCoordKey, number[]>();
+    highlightedPlanSteps.forEach((index) => {
+      const coord = path[index];
+      if (!coord) return;
+      const key = toCoordKey(coord);
+      const steps = highlightedByTile.get(key) ?? [];
+      steps.push(index + 1);
+      highlightedByTile.set(key, steps);
+    });
+
+    for (const [key, steps] of highlightedByTile) {
+      const coord = parseCoordKey(key);
+      if (!coord) continue;
+      const { cx, cy } = tileCenterPx(coord, tilePx);
+      const tx = coord.x * tilePx;
+      const ty = coord.y * tilePx;
+      const inset = Math.max(2, stroke);
+
+      ctx.beginPath();
+      roundedRectPath(ctx, tx + inset, ty + inset, tilePx - inset * 2, tilePx - inset * 2, stroke * 2);
+      ctx.lineWidth = Math.max(3, stroke * 1.8);
+      ctx.strokeStyle = color.chomp700;
+      ctx.stroke();
+
+      const label = steps.length === 1 ? String(steps[0]) : steps.join(',');
+      ctx.font = `800 ${Math.round(tilePx * 0.16)}px ${FONT_UI}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const badgeW = Math.max(tilePx * 0.31, ctx.measureText(label).width + tilePx * 0.12);
+      const badgeH = tilePx * 0.28;
+      const bx = cx - tilePx * 0.22;
+      const by = cy - tilePx * 0.22;
+      ctx.beginPath();
+      roundedRectPath(ctx, bx - badgeW / 2, by - badgeH / 2, badgeW, badgeH, badgeH / 2);
+      ctx.fillStyle = color.chomp700;
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.5, stroke);
+      ctx.strokeStyle = color.white;
+      ctx.stroke();
+      ctx.fillStyle = color.white;
+      ctx.fillText(label, bx, by + stroke * 0.15);
+    }
   }
   ctx.restore();
 }
@@ -1052,6 +1102,7 @@ export function renderBoard(
     showHeatmap = false,
     isPlanning = true,
     planPath = null,
+    highlightedPlanSteps = null,
     effects,
   } = options;
 
@@ -1166,7 +1217,7 @@ export function renderBoard(
 
   // --- Z-Layer 5b: Planned ranger trail (planning only, under all sprites) ---
   if (isPlanning && planPath) {
-    drawPlanPathLayer(ctx, level.start, planPath, tilePx);
+    drawPlanPathLayer(ctx, level.start, planPath, highlightedPlanSteps, tilePx);
   }
 
   // --- Z-Layer 6: Ghost preview sprites & cones (STRICT BG §9.5 — no warnings!) ---

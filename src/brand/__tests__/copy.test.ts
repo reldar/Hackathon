@@ -128,7 +128,7 @@ describe('locked header & microcopy formatting (BG §1.2, §3.2, §14.6, §16.2)
   it('matches locked brand strings and microcopy', () => {
     expect(TAGLINES.primary).toBe("Plan it. Run it. Don't get eaten.");
     expect(MICROCOPY.startButton).toBe('Start');
-    expect(MICROCOPY.inlineHint).toBe('Grab the backpack, reach the H. Tap arrows to plan.');
+    expect(MICROCOPY.inlineHint).toBe('Plan: backpack first, H last, in 14 steps or fewer.');
     expect(MICROCOPY.runButton).toBe('Run');
     expect(MICROCOPY.rewindButton).toBe('Rewind');
     expect(MICROCOPY.leaderboardEmpty).toBe(

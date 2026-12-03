@@ -28,30 +28,37 @@ const CORE_RULES: readonly RuleItem[] = [
   {
     id: 'plan',
     icon: ArrowRight,
-    heading: 'Plan your escape.',
+    heading: '1. Plan your route.',
     detail:
-      'Tap arrows to build a 14-step plan. Grab the backpack, then reach the helipad to get out of the park.',
+      'Tap arrows for up to 14 moves. In order: start from the ranger, collect the backpack, then reach the H helipad.',
+  },
+  {
+    id: 'cones',
+    icon: ArrowRight,
+    heading: '2. Read every danger tile.',
+    detail:
+      'Diagonal lines mean Big Rex sees it. Dots mean Dot sees it. A dark numbered badge means multiple dinosaurs can see that tile.',
   },
   {
     id: 'hide',
     icon: HideIcon,
-    heading: 'Hide on a fern, watch the twigs.',
+    heading: '3. Hide/Wait on a fern; watch the twigs.',
     detail:
-      'Hiding on a fern keeps dinosaurs from seeing you. Stepping on a twig makes nearby dinosaurs turn to face it.',
+      'Hide/Wait keeps you in place. On a fern, it hides you from vision for that step; elsewhere, you are still visible. Stepping on a twig alerts nearby dinosaurs and turns them toward it.',
   },
   {
     id: 'run',
     icon: Play,
-    heading: 'Press Run to test it.',
+    heading: '4. Test the full plan.',
     detail:
-      'Every step plays out in order. Stay out of dinosaur vision cones and off their patrol tiles.',
+      'Press Run. Dinosaurs move, then danger is checked after each step. The catch tile is highlighted so you know what to change.',
   },
   {
     id: 'rewind',
     icon: RotateCcw,
-    heading: 'Rewind if you get caught.',
+    heading: '5. Edit, rewind, retry.',
     detail:
-      'Rewind brings you back with your whole plan intact. Tweak a step and try again.',
+      'Rewind keeps your plan. Delete last (or press Backspace) to remove the final move. Tap a timeline step to replace/remove it, or use Select to delete several.',
   },
 ] as const;
 
@@ -86,6 +93,8 @@ const MODAL_CSS = `
   .dd-htp-card {
     width: 100%;
     max-width: 380px;
+    max-height: calc(100dvh - 2 * var(--dd-space-4));
+    overflow-y: auto;
     margin: auto;
     padding: var(--dd-space-5);
     background-color: var(--dd-surface);

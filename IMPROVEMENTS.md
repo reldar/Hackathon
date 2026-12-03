@@ -588,4 +588,31 @@ today's board is empty.
 
 ## Not verified
 - `devvit playtest` (needs Reddit login): real Reddit/Redis APIs and real browser UI were not exercised.
-- Renderer, sprites, audio and brand modules only skimmed; no accessibility audit.
+- No full accessibility audit.
+
+---
+
+## 2026-12-03 — Park guide and planning controls — ✅ DONE
+
+- Added a **Park guide** button and modal explaining Big Rex, Dot, rocks, ferns, twigs, the backpack,
+  helipad and ranger start. Guide illustrations reuse the board's Canvas sprite functions; the fern
+  sway and twig alert ring animate and respect reduced-motion preferences.
+- Removed the separate overlapping-vision explanation and the board's overlapping-dino count badge
+  and extra outline. Each dinosaur's normal vision pattern remains visible.
+- Renamed the in-place action from **Hide** to **Hide/Wait** in the action pad, timeline labels,
+  tutorial, feedback and player-facing documentation. Clarified that waiting only hides the ranger
+  when standing on a fern.
+- Reworked the tutorial to explain the objective, hazards and editing flow more directly.
+- Added **Delete last**, using the same removal behavior as Backspace; selecting a timeline move still
+  offers removal of that selected step. Delete last, Select and Clear all now have stronger,
+  color-coded styling and 44 px tap targets.
+- In multi-delete mode, selected moves are highlighted on their corresponding board positions.
+- Updated the README and Devpost/PRD action descriptions.
+
+**Validation:** `npm run typecheck` passed. Focused Park guide, renderer and PlayScreen tests passed.
+The production build was not rerun because an existing Devvit `vite build --watch` process held the
+build lock; restart the playtest and verify the updated UI in the live client.
+
+**Setup note:** Devvit initialization also changed the package/app slug to `dino-dash-dev-fase` and
+added a local test-subreddit setting. Confirm these account-specific settings are intended for the
+shared branch before merging.

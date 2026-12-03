@@ -22,7 +22,7 @@ export interface TimelineProps {
   readonly playedThrough?: number;
 }
 
-const ACTION_LABEL: Record<Action, string> = { U: 'up', D: 'down', L: 'left', R: 'right', HIDE: 'hide' };
+const ACTION_LABEL: Record<Action, string> = { U: 'up', D: 'down', L: 'left', R: 'right', HIDE: 'hide/wait' };
 
 export function ActionGlyph({ action, size = 24 }: { action: Action; size?: number }) {
   switch (action) {
@@ -41,6 +41,26 @@ const TIMELINE_CSS = `
   .dd-timeline-head p { margin: 0; }
   .dd-timeline-tools { display: flex; align-items: center; gap: var(--dd-space-2); }
   .dd-timeline-tools .dd-btn-tertiary { padding: 0 var(--dd-space-1); }
+  .dd-timeline-tools .dd-plan-action {
+    min-height: var(--dd-tap-min); padding: 0 var(--dd-space-2); border: 2px solid;
+    border-radius: var(--dd-radius-slot); box-shadow: 0 2px 0 currentColor;
+    color: var(--dd-canopy-900); font-size: var(--dd-text-caption); line-height: var(--dd-lh-caption);
+    text-decoration: none; white-space: nowrap;
+  }
+  .dd-timeline-tools .dd-plan-action:hover:not(:disabled) { filter: brightness(0.96); text-decoration: none; }
+  .dd-timeline-tools .dd-plan-action:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+  .dd-timeline-tools .dd-plan-action:focus-visible { outline: 3px solid var(--dd-focus); outline-offset: 2px; }
+  .dd-timeline-tools .dd-plan-action:disabled { opacity: 0.55; cursor: default; box-shadow: none; }
+  .dd-timeline-tools .dd-plan-action-delete {
+    border-color: var(--dd-pack-500); background: color-mix(in srgb, var(--dd-pack-500) 12%, var(--dd-white));
+  }
+  .dd-timeline-tools .dd-plan-action-select {
+    border-color: var(--dd-ranger-500); background: color-mix(in srgb, var(--dd-ranger-500) 12%, var(--dd-white));
+  }
+  .dd-timeline-tools .dd-plan-action-clear {
+    border-color: var(--dd-chomp-700); background: color-mix(in srgb, var(--dd-chomp-500) 12%, var(--dd-white));
+    color: var(--dd-chomp-700);
+  }
   .dd-counter { font-variant-numeric: tabular-nums; }
   .dd-slots { list-style: none; margin: 0; padding: 6px 0 0; display: grid; width: 100%;
     grid-template-columns: repeat(7, minmax(44px, 1fr)); column-gap: 6px; row-gap: 12px; }

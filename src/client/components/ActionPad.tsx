@@ -23,7 +23,7 @@ const KEYS: readonly { action: Action; label: string }[] = [
   { action: 'U', label: 'Plan step up' },
   { action: 'D', label: 'Plan step down' },
   { action: 'R', label: 'Plan step right' },
-  { action: 'HIDE', label: 'Plan hide' },
+  { action: 'HIDE', label: 'Plan hide/wait' },
 ];
 
 const PAD_CSS = `
@@ -64,7 +64,7 @@ const PAD_CSS = `
   @media (prefers-reduced-motion: reduce) { .dd-key, .dd-key-shake { transition: none; animation: none; } }
 `;
 
-/** Action pad: ◀ ▲ ▼ ▶ Hide + always-visible Undo (⌫) + the single orange Run button. */
+/** Action pad: ◀ ▲ ▼ ▶ Hide/Wait + always-visible Undo (⌫) + the single orange Run button. */
 export function ActionPad({
   running,
   keysDisabled,

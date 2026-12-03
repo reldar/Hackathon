@@ -508,6 +508,9 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
         showHeatmap={showHeatmap && phase === 'plan'}
         isPlanning={phase === 'plan'}
         planPath={phase === 'plan' ? planPath : null}
+        highlightedPlanSteps={
+          phase === 'plan' && picked ? Array.from(picked).sort((a, b) => a - b) : null
+        }
         {...(frame ? { effects: frame.effects } : {})}
         {...(shortScreen ? { maxTilePx: 40 } : {})}
       />
@@ -561,10 +564,21 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
               </>
             ) : (
               <>
-                <button type="button" className="dd-btn-tertiary" onClick={startSelecting}>
+                {selected === null && (
+                  <button
+                    type="button"
+                    className="dd-btn-tertiary dd-plan-action dd-plan-action-delete"
+                    aria-label="Delete last move"
+                    disabled={confirmingClear}
+                    onClick={removeStep}
+                  >
+                    {MICROCOPY.deleteLastMoveButton}
+                  </button>
+                )}
+                <button type="button" className="dd-btn-tertiary dd-plan-action dd-plan-action-select" onClick={startSelecting}>
                   {MICROCOPY.selectStepsButton}
                 </button>
-                <button type="button" className="dd-btn-tertiary" onClick={askClearAll}>
+                <button type="button" className="dd-btn-tertiary dd-plan-action dd-plan-action-clear" onClick={askClearAll}>
                   {MICROCOPY.clearAllButton}
                 </button>
               </>
