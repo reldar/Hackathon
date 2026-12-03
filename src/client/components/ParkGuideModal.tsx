@@ -73,12 +73,16 @@ const GUIDE_ENTRIES: readonly GuideEntry[] = [
   },
   {
     title: 'Ranger start',
-    detail: 'Your route begins at the ranger. Plan each move before pressing Run.',
+    detail: 'Your route begins at the ranger. Plan each step before pressing Run.',
     visual: 'start',
   },
 ] as const;
 
 const GUIDE_CSS = `
+  @keyframes dd-guide-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
   .dd-guide-scrim {
     position: fixed; inset: 0; z-index: 1001; display: flex; align-items: center; justify-content: center;
     padding: max(var(--dd-space-3), env(safe-area-inset-top)) max(var(--dd-space-3), env(safe-area-inset-right))
@@ -87,31 +91,57 @@ const GUIDE_CSS = `
   }
   .dd-guide-card {
     width: 100%; max-width: 520px; max-height: calc(100dvh - 2 * var(--dd-space-3)); overflow-y: auto;
-    padding: var(--dd-space-4); background: var(--dd-surface); color: var(--dd-text);
+    padding: var(--dd-space-4) var(--dd-space-5); background: var(--dd-surface); color: var(--dd-text);
     border: var(--dd-stroke) solid var(--dd-outline); border-radius: var(--dd-radius-card);
     box-shadow: var(--dd-shadow-card); font-family: var(--dd-font-ui);
+    animation: dd-guide-in var(--dd-dur-card) var(--dd-ease-out) both;
   }
-  .dd-guide-head { display: flex; align-items: center; justify-content: space-between; gap: var(--dd-space-2); margin-bottom: var(--dd-space-2); }
-  .dd-guide-title { margin: 0; font-size: var(--dd-text-title); line-height: var(--dd-lh-title); font-weight: 800; }
-  .dd-guide-intro { margin: 0 0 var(--dd-space-3); color: var(--dd-text-muted); font-weight: 600; }
+  .dd-guide-head { display: flex; align-items: center; justify-content: space-between; gap: var(--dd-space-2); margin-bottom: var(--dd-space-1); }
+  .dd-guide-title { margin: 0; font-family: var(--dd-font-display); font-size: var(--dd-text-display-m);
+    line-height: var(--dd-lh-display-m); font-weight: 400; color: var(--dd-text); }
+  .dd-guide-title:focus { outline: none; }
+  .dd-guide-intro { margin: 0 0 var(--dd-space-3); color: var(--dd-text-muted); font-size: var(--dd-text-label); font-weight: 600; }
   .dd-guide-close {
     width: var(--dd-tap-min); height: var(--dd-tap-min); flex: 0 0 auto; display: inline-flex; align-items: center;
     justify-content: center; border: 0; border-radius: var(--dd-radius-s); background: transparent;
     color: var(--dd-text); cursor: pointer;
+    transition: transform var(--dd-dur-instant) var(--dd-ease-out), background-color var(--dd-dur-instant) ease;
   }
+  .dd-guide-close:active { transform: scale(0.95); }
   .dd-guide-close:focus-visible, .dd-guide-done:focus-visible { outline: 3px solid var(--dd-focus); outline-offset: 2px; }
-  .dd-guide-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--dd-space-2); margin: 0; padding: 0; list-style: none; }
-  .dd-guide-entry { min-height: 88px; display: flex; align-items: center; gap: var(--dd-space-2); padding: var(--dd-space-2);
-    border: 2px solid var(--dd-outline); border-radius: var(--dd-radius-s); background: var(--dd-white); }
-  .dd-guide-visual { width: 48px; height: 48px; flex: 0 0 48px; overflow: hidden;
-    border-radius: var(--dd-radius-s); background: var(--dd-sand-200); }
+  .dd-guide-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 216px), 1fr));
+    gap: 10px; margin: 0; padding: 0; list-style: none; }
+  /* Theme-aware flat entries (no nested black-bordered cards, full contrast in light & dark frames). */
+  .dd-guide-entry { min-height: 82px; display: flex; align-items: center; gap: 10px; padding: 10px;
+    border: 1.5px solid var(--dd-divider); border-radius: var(--dd-radius-s);
+    background: color-mix(in srgb, var(--dd-text) 5%, transparent); }
+  .dd-guide-visual { width: 52px; height: 52px; flex: 0 0 52px; overflow: hidden;
+    border: 2px solid var(--dd-outline); border-radius: var(--dd-radius-slot); background: var(--dd-sand-200); }
   .dd-guide-visual canvas { display: block; width: 100%; height: 100%; }
   .dd-guide-copy { min-width: 0; }
-  .dd-guide-copy h3 { margin: 0 0 2px; font-size: var(--dd-text-label); line-height: var(--dd-lh-label); font-weight: 800; }
-  .dd-guide-copy p { margin: 0; color: var(--dd-text-muted); font-size: var(--dd-text-caption); line-height: var(--dd-lh-caption); font-weight: 600; }
-  .dd-guide-done { width: 100%; min-height: 48px; margin-top: var(--dd-space-3); border: var(--dd-stroke) solid var(--dd-outline);
+  .dd-guide-copy h3 { margin: 0 0 2px; color: var(--dd-text); font-size: var(--dd-text-label); line-height: var(--dd-lh-label); font-weight: 800; }
+  .dd-guide-copy p { margin: 0; color: var(--dd-text-muted); font-size: var(--dd-text-caption); line-height: 1.4; font-weight: 600; }
+  .dd-guide-done { width: 100%; min-height: 48px; margin-top: var(--dd-space-4); border: var(--dd-stroke) solid var(--dd-outline);
     border-radius: var(--dd-radius-key); background: var(--dd-ranger-500); color: var(--dd-white);
-    font: 800 var(--dd-text-body)/var(--dd-lh-body) var(--dd-font-ui); cursor: pointer; }
+    box-shadow: var(--dd-lip-light), var(--dd-shadow-key);
+    font: 800 var(--dd-text-body)/var(--dd-lh-body) var(--dd-font-ui); cursor: pointer;
+    transition: transform var(--dd-dur-instant) var(--dd-ease-out),
+      box-shadow var(--dd-dur-instant) var(--dd-ease-out),
+      background-color var(--dd-dur-instant) ease; }
+  .dd-guide-done:active { transform: translateY(3px); box-shadow: none; }
+  @media (hover: hover) and (pointer: fine) {
+    .dd-guide-close:hover { background: color-mix(in srgb, var(--dd-text) 10%, transparent); }
+    .dd-guide-done:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--dd-lip-light), var(--dd-shadow-key-hover);
+      background: color-mix(in srgb, var(--dd-fern-400) 20%, var(--dd-ranger-500));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dd-guide-card { animation: none; }
+    .dd-guide-close, .dd-guide-done { transition: none; }
+    .dd-guide-done:hover, .dd-guide-done:active, .dd-guide-close:active { transform: none; }
+  }
 `;
 
 function drawGuideSprite(

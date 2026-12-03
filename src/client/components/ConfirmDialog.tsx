@@ -22,11 +22,25 @@ const CONFIRM_CSS = `
   .dd-confirm-actions { display: flex; gap: var(--dd-space-2); justify-content: flex-end; margin-top: var(--dd-space-2); }
   .dd-confirm-actions button { min-height: 48px; min-width: 0; flex: 1; }
   .dd-confirm-danger { border: var(--dd-stroke) solid var(--dd-outline); border-radius: var(--dd-radius-key);
-    background-color: var(--dd-chomp-700); color: var(--dd-white); box-shadow: var(--dd-shadow-key);
-    font-family: var(--dd-font-ui); font-size: var(--dd-text-label); font-weight: 800; cursor: pointer; }
+    background-color: var(--dd-chomp-700); color: var(--dd-white); box-shadow: var(--dd-lip-light), var(--dd-shadow-key);
+    font-family: var(--dd-font-ui); font-size: var(--dd-text-label); font-weight: 800; cursor: pointer;
+    transition: transform var(--dd-dur-instant) var(--dd-ease-out),
+      box-shadow var(--dd-dur-instant) var(--dd-ease-out),
+      background-color var(--dd-dur-instant) ease; }
   .dd-confirm-danger:active { transform: translateY(3px); box-shadow: none; }
   .dd-confirm-card button:focus-visible { outline: 3px solid var(--dd-focus); outline-offset: 2px; }
-  @media (prefers-reduced-motion: reduce) { .dd-confirm-card { animation: none; } .dd-confirm-danger:active { transform: none; } }
+  @media (hover: hover) and (pointer: fine) {
+    .dd-confirm-danger:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--dd-lip-light), var(--dd-shadow-key-hover);
+      background-color: var(--dd-chomp-500);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dd-confirm-card { animation: none; }
+    .dd-confirm-danger { transition: none; }
+    .dd-confirm-danger:hover, .dd-confirm-danger:active { transform: none; }
+  }
 `;
 
 /**

@@ -1,5 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" fill="none" role="img" aria-labelledby="dd-thumb-title">
-  <title id="dd-thumb-title">Dino Dash: stacked Dash Print mark and wordmark over a Sticker Park scene with ferns, rocks, helipad, Big Rex peeking over rocks, and a ranger bucket hat behind a fern.</title>
+  <title id="dd-thumb-title">Dino Dash: stacked Dash Print mark and wordmark over a Sticker Park scene with ferns, sculpted boulder, helipad, Big Rex resting his tiny arm on the rock, and an explorer ranger sweating nervously behind a fern bush.</title>
+  <defs>
+    <clipPath id="dd-th-rex-clip">
+      <path d="M84 128 C84 100 90 72 103 59 C112 50 124 47 136 47 L166 49 C177 50 182 57 180 71 L136 77 L173 86 C171 95 162 99 149 98 L135 98 C131 103 130 109 133 116 L134 128 Z" />
+    </clipPath>
+    <clipPath id="dd-th-mouth-clip">
+      <polygon points="136,76.5 179.2,70.5 172.5,86.5 136,84.5" />
+    </clipPath>
+    <clipPath id="dd-th-rock-clip">
+      <path d="M68 156 C65 134 78 116 102 114 C118 112 132 118 142 122 C158 122 174 132 174 149 C174 161 164 167 150 167 L84 167 C73 167 69 162 68 156 Z" />
+    </clipPath>
+  </defs>
 
   <!-- Warm Sand 50 sky background (flat brand token, zero gradients) -->
   <rect width="1200" height="900" fill="#FBF6E9" />
@@ -28,50 +39,61 @@
     <rect x="35" y="44" width="14" height="12" rx="3" fill="#F2B134" stroke-width="3.5" />
   </g>
 
-  <!-- Big Rex peeking from behind the rocks (seamless theropod silhouette, open jaw, brow ridge, tiny arm) -->
-  <g stroke="#10291F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-    <!-- 1. Open mouth interior (Chomp 700) tucked cleanly inside upper and lower jaw outlines -->
-    <path d="M358 498 L498 498 C492 520 480 534 454 542 L348 542 Z" fill="#A4161A" stroke="none" />
-    <!-- 2. Rounded white teeth anchored inside the open jaw (3 upper + 1 lower) -->
-    <path d="M396 498 L410 522 L424 498 Z M434 498 L448 522 L462 498 Z M470 498 L482 518 L494 498 Z" fill="#FFFFFF" stroke-width="4.5" />
-    <path d="M424 541 L436 519 L448 541 Z" fill="#FFFFFF" stroke-width="4" />
-    <!-- 3. Seamless single-piece T-Rex silhouette: neck -> brow crown -> nasal dip -> extended snout -> open jaw -> lower jaw -> chest -->
-    <path d="M226 626 C218 534 238 442 288 400 C322 372 368 372 404 404 C438 400 484 404 518 420 C548 434 556 466 540 488 C524 500 486 500 428 500 L368 500 C352 508 348 526 364 538 L446 538 C472 538 488 530 496 526 C504 544 484 564 446 568 C412 572 380 568 356 560 C376 580 388 602 392 634 L226 626 Z" fill="#D9653B" />
-    <!-- 4. Warm Sand 50 throat/chest strip cleanly along front torso -->
-    <path d="M346 564 C368 580 380 602 384 630 L334 630 C330 604 326 584 318 566 Z" fill="#FBF6E9" stroke-width="5" />
-    <!-- 5. Top-left Sticker Park highlight along crown & snout -->
-    <path d="M292 412 C318 394 352 390 384 404 M432 420 C462 420 490 424 512 434" stroke="#FFFFFF" stroke-width="6.5" opacity="0.3" />
-    <!-- 6. Nostril near snout tip -->
-    <ellipse cx="510" cy="448" rx="6.8" ry="4.6" transform="rotate(-18 510 448)" fill="#10291F" stroke="none" />
-    <!-- 7. Alert eye with pupil shifted right-down directly toward the ranger hat & helipad -->
-    <circle cx="366" cy="446" r="24" fill="#FFFFFF" />
-    <circle cx="380" cy="453" r="10.8" fill="#10291F" stroke="none" />
-    <circle cx="375.5" cy="448" r="3.6" fill="#FFFFFF" stroke="none" />
-    <!-- Angled predatory brow ridge overlapping top of eye -->
-    <path d="M324 410 L404 432" stroke-width="9.5" />
-  </g>
+  <!-- Big Rex + sculpted faceted boulder + zero-gap tiny arm resting flush on the rock ridge -->
+  <g transform="translate(-78 214) scale(3.38)" stroke="#10291F" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="135,76 179,70 172.5,87 135,85" fill="#A4161A" stroke="none" />
+    <polygon points="135,76 179,70 172.5,87 135,85" fill="#10291F" opacity="0.46" stroke="none" />
+    <path d="M84 128 C84 100 90 72 103 59 C112 50 124 47 136 47 L166 49 C177 50 182 57 180 71 L136 77 L173 86 C171 95 162 99 149 98 L135 98 C131 103 130 109 133 116 L134 128 Z" fill="#D9653B" stroke="none" />
+    <g clip-path="url(#dd-th-rex-clip)" stroke="none">
+      <polygon points="82,92 100,98 86,110" fill="#B84A00" />
+      <polygon points="87,68 106,76 92,86" fill="#B84A00" />
+      <path d="M114 55 Q138 49 170 53 L169 59 Q138 56 115 62 Z" fill="#FFFFFF" opacity="0.26" />
+      <path d="M135 98 C129 103 128 112 132 128 L119 128 C117 113 120 103 128 98 Z" fill="#FBF6E9" />
+    </g>
+    <path d="M84 128 C84 100 90 72 103 59 C112 50 124 47 136 47 L166 49 C177 50 182 57 180 71 L136 77 L173 86 C171 95 162 99 149 98 L135 98 C131 103 130 109 133 116 L134 128 Z" fill="none" />
+    <g clip-path="url(#dd-th-mouth-clip)" stroke="none" fill="#FFFFFF">
+      <polygon points="141,76 145,83.5 149,75" />
+      <polygon points="152,74.4 156,82 160,73.3" />
+      <polygon points="163,72.8 167,80.2 171,71.7" />
+      <polygon points="147.5,85.2 151,79.6 154.5,85.8" />
+      <polygon points="158.8,86.4 162.3,80.8 165.8,87" />
+    </g>
+    <line x1="179.4" y1="71" x2="172.8" y2="86" stroke-width="1.8" />
+    <ellipse cx="169" cy="59.2" rx="2.1" ry="1.5" transform="rotate(-14 169 59.2)" fill="#10291F" stroke="none" />
+    <circle cx="129.5" cy="64" r="7.4" fill="#FFFFFF" stroke-width="1.9" />
+    <circle cx="132.8" cy="65.8" r="3.4" fill="#10291F" stroke="none" />
+    <circle cx="131.5" cy="64.2" r="1.15" fill="#FFFFFF" stroke="none" />
+    <path d="M119.5 56.5 L140.5 61.2" stroke-width="3.2" />
 
-  <!-- Chunky Sticker Park rocks in front of Big Rex -->
-  <g stroke="#10291F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M180 682 C168 614 212 568 286 568 C346 568 370 598 386 634 C432 604 504 612 520 666 C528 704 498 726 452 726 L226 726 C196 726 184 708 180 682 Z" fill="#7C766B" />
-    <!-- Rock bottom shade band -->
-    <path d="M204 714 L468 714 C494 714 510 700 512 684 C478 696 420 698 356 694 C288 690 228 696 192 694 C194 705 198 711 204 714 Z" fill="#545048" stroke="none" />
-    <!-- Rock top-left highlights -->
-    <path d="M224 610 C240 592 264 584 290 584" stroke="#FBF6E9" stroke-width="6" opacity="0.65" />
-    <path d="M416 642 C432 630 452 626 472 630" stroke="#FBF6E9" stroke-width="6" opacity="0.65" />
-  </g>
+    <!-- Sculpted faceted boulder -->
+    <ellipse cx="120" cy="167.5" rx="54" ry="5.5" fill="#10291F" opacity="0.16" stroke="none" />
+    <path d="M68 156 C65 134 78 116 102 114 C118 112 132 118 142 122 C158 122 174 132 174 149 C174 161 164 167 150 167 L84 167 C73 167 69 162 68 156 Z" fill="#7C766B" stroke="none" />
+    <g clip-path="url(#dd-th-rock-clip)" stroke="none">
+      <path d="M64 152 L106 146 L134 132 L146 118 L180 120 L180 174 L64 174 Z" fill="#545048" />
+      <path d="M78 131 L98 119 L124 122 L114 133 L86 138 Z" fill="#FFFFFF" opacity="0.24" />
+      <path d="M84 148 L108 141 L126 128 M108 141 L118 156" fill="none" stroke="#10291F" stroke-width="1.8" opacity="0.34" />
+      <ellipse cx="151" cy="161" rx="8" ry="3.8" transform="rotate(-10 151 161)" fill="#4CAF6A" />
+      <ellipse cx="157" cy="158.5" rx="4.5" ry="2.6" transform="rotate(-18 157 158.5)" fill="#4CAF6A" />
+      <ellipse cx="149.5" cy="160" rx="3.4" ry="1.5" transform="rotate(-10 149.5 160)" fill="#A8DDB0" />
+    </g>
+    <path d="M68 156 C65 134 78 116 102 114 C118 112 132 118 142 122 C158 122 174 132 174 149 C174 161 164 167 150 167 L84 167 C73 167 69 162 68 156 Z" fill="none" />
+    <path d="M62 162 C61 153 69 149 77 150 C85 151 89 156 88 163 C87 167 80 168 73 168 C66 168 62.5 166 62 162 Z" fill="#545048" />
+    <ellipse cx="72" cy="155" rx="4.2" ry="1.7" transform="rotate(-14 72 155)" fill="#FFFFFF" opacity="0.24" stroke="none" />
 
-  <!-- Signature tiny T-Rex arm emerging cleanly below chin and resting on the grey rock saddle -->
-  <g stroke="#10291F" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M326 568 C354 576 378 590 398 610 C412 614 418 626 406 634 C398 638 390 634 386 628 C380 638 366 638 362 624 C346 610 328 596 310 588" fill="#D9653B" />
-    <path d="M336 580 C354 588 370 598 384 610" stroke="#FFFFFF" stroke-width="4" opacity="0.28" />
+    <!-- Tiny arm emerging seamlessly from torso onto rock ridge (no stump, no gap) -->
+    <ellipse cx="131" cy="128.5" rx="13.5" ry="3.2" transform="rotate(14 131 128.5)" fill="#10291F" opacity="0.22" stroke="none" />
+    <path d="M107 109 C117 110 128 116 137 123 C140.5 124.5 141 128.5 137.5 130.5 C134.5 131.8 131.5 130.5 129 129 C121 124.5 113 121 105 118 Z" fill="#D9653B" stroke="none" />
+    <path d="M111 110 C120 112 129 117 137 123 C140.5 124.5 141 128.5 137.5 130.5 C134.5 131.8 131.5 130.5 129 129 C122 125 115 121.8 109 119.5" fill="none" stroke="#10291F" stroke-width="2" />
+    <path d="M137.5 124.2 L144 123.5 M136 128.2 L142 130" stroke="#10291F" stroke-width="3.8" />
+    <path d="M137.5 124.2 L144 123.5 M136 128.2 L142 130" stroke="#FBF6E9" stroke-width="1.7" />
   </g>
 
   <!-- Ranger hiding behind the right fern bush, wide-eyed side-eyeing Big Rex on the left -->
   <g transform="translate(838 692) scale(3.55)" stroke="#10291F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <!-- Ranger shoulders & cream shirt with green neckerchief -->
-    <path d="M-16 33 C-16 19 16 19 16 33 Z" fill="#FBF6E9" />
-    <path d="M-7 22 L7 22 L0 30 Z" fill="#2E7D57" stroke-width="1.4" />
+    <!-- Explorer shoulders & chambray blue shirt with tied rust-red bandana -->
+    <path d="M-16 33 C-16 19 16 19 16 33 Z" fill="#3B7EA1" />
+    <polygon points="-7.5,21.5 7.5,21.5 0,31" fill="#D9653B" stroke-width="1.4" />
+    <circle cx="0" cy="23.2" r="2.2" fill="#B84A00" stroke-width="1.2" />
     <!-- Warm friendly face peeking cleanly above the bush -->
     <circle cx="0" cy="12" r="13.5" fill="#FBE3C4" />
     <ellipse cx="-8.5" cy="16.2" rx="2.3" ry="1.5" fill="#D9653B" opacity="0.32" stroke="none" />
@@ -84,13 +106,17 @@
     <circle cx="1.3" cy="12.0" r="1.75" fill="#10291F" stroke="none" />
     <circle cx="2.1" cy="10.9" r="0.65" fill="#FFFFFF" stroke="none" />
     <path d="M-3.4 18.8 Q-1.5 17.8 0.4 18.8" stroke-width="1.3" />
-    <!-- Iconic Ranger bucket hat lifted cleanly above the eyes -->
-    <ellipse cx="0" cy="1.2" rx="22" ry="5.2" fill="#1F4D3A" />
-    <path d="M-13 0.2 L-10.5 -12.2 C-8.5 -16.6 8.5 -16.6 10.5 -12.2 L13 0.2 Z" fill="#2E7D57" />
-    <path d="M-7.5 -11.2 C-4.5 -14.2 0 -14.6 4 -13.6" stroke="#FFFFFF" stroke-width="1.6" opacity="0.32" />
-    <path d="M-12.4 -4.2 L12.4 -4.2 L13 0.2 L-13 0.2 Z" fill="#F2B134" stroke-width="1.5" />
-    <path d="M-21.2 1.2 C-13.5 5.8 13.5 5.8 21.2 1.2" fill="none" stroke="#2E7D57" stroke-width="1.8" />
-    <ellipse cx="0" cy="1.2" rx="22" ry="5.2" fill="none" />
+    <!-- Nervous translucent sky-blue sweat drop on the Ranger's left temple -->
+    <path d="M-11.8 5.2 C-11.8 5.2 -8.9 9.0 -8.9 10.9 C-8.9 12.5 -10.2 13.8 -11.8 13.8 C-13.4 13.8 -14.7 12.5 -14.7 10.9 C-14.7 9.0 -11.8 5.2 -11.8 5.2 Z" fill="#FFFFFF" stroke="none" />
+    <path d="M-11.8 5.2 C-11.8 5.2 -8.9 9.0 -8.9 10.9 C-8.9 12.5 -10.2 13.8 -11.8 13.8 C-13.4 13.8 -14.7 12.5 -14.7 10.9 C-14.7 9.0 -11.8 5.2 -11.8 5.2 Z" fill="#2F80ED" opacity="0.58" stroke="none" />
+    <path d="M-11.8 5.2 C-11.8 5.2 -8.9 9.0 -8.9 10.9 C-8.9 12.5 -10.2 13.8 -11.8 13.8 C-13.4 13.8 -14.7 12.5 -14.7 10.9 C-14.7 9.0 -11.8 5.2 -11.8 5.2 Z" fill="none" stroke="#10291F" stroke-width="1.3" />
+    <ellipse cx="-12.7" cy="10.4" rx="0.85" ry="1.5" transform="rotate(-14 -12.7 10.4)" fill="#FFFFFF" opacity="0.92" stroke="none" />
+    <!-- Pinched-crown explorer field hat lifted cleanly above the eyes -->
+    <path d="M-23.5 1.8 C-17 -3 17 -3 23.5 1.8 C17 5.4 -17 5.4 -23.5 1.8 Z" fill="#D99A5B" />
+    <path d="M-13.2 -0.2 L-10.2 -13.2 C-8.4 -16.4 -4 -13.6 0 -13.6 C4 -13.6 8.4 -16.4 10.2 -13.2 L13.2 -0.2 Z" fill="#8A5A2E" />
+    <path d="M-7.2 -11.4 C-4.8 -13.4 -1.2 -12.6 2 -12.2" stroke="#FFFFFF" stroke-width="1.5" opacity="0.28" />
+    <path d="M-6.4 -10.8 L-7.0 -5.6 M6.4 -10.8 L7.0 -5.6" stroke="#10291F" stroke-width="1.3" opacity="0.48" />
+    <path d="M-12.5 -3.8 L12.5 -3.8 L13.2 -0.2 L-13.2 -0.2 Z" fill="#545048" stroke-width="1.4" />
   </g>
 
   <!-- Lush layered right foreground fern-bush with tiny gripping hands -->

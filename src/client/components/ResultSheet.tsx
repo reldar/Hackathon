@@ -33,15 +33,17 @@ const SHEET_CSS = `
   .dd-banner-escaped { background-color: var(--dd-ranger-500); }
   .dd-sheet-headline { margin: 0; font-weight: 800; font-size: var(--dd-text-title); line-height: var(--dd-lh-title); }
   .dd-sheet-joke { margin: 0; color: var(--dd-text-muted); }
-  .dd-stats { display: flex; justify-content: space-around; margin: 0; padding: var(--dd-space-2) 0; }
-  .dd-stat { display: flex; flex-direction: column; align-items: center; margin: 0; }
+  .dd-stats { display: flex; justify-content: space-around; align-items: stretch; margin: 0;
+    padding: var(--dd-space-2) 0; border-top: 1px solid var(--dd-divider); border-bottom: 1px solid var(--dd-divider); }
+  .dd-stat { flex: 1; display: flex; flex-direction: column; align-items: center; margin: 0; }
+  .dd-stat + .dd-stat { border-left: 1px solid var(--dd-divider); }
   .dd-stat dd { margin: 0; font-family: var(--dd-font-display); font-size: var(--dd-text-display-l);
     line-height: var(--dd-lh-display-l); font-variant-numeric: tabular-nums; }
   .dd-stat dt { order: 2; font-size: var(--dd-text-caption); line-height: var(--dd-lh-caption); font-weight: 800;
     color: var(--dd-text-muted); letter-spacing: 0.06em; }
   .dd-par-chip { align-self: flex-start; min-height: 28px; padding: 0 var(--dd-space-3);
-    border-radius: 14px; background-color: var(--dd-amber-400); color: var(--dd-canopy-900);
-    border: var(--dd-stroke) solid var(--dd-outline);
+    border-radius: var(--dd-radius-pill); background-color: var(--dd-amber-400); color: var(--dd-canopy-900);
+    border: var(--dd-stroke) solid var(--dd-outline); box-shadow: 0 2px 0 var(--dd-outline);
     font-weight: 800; font-size: var(--dd-text-label); line-height: 24px; }
 `;
 

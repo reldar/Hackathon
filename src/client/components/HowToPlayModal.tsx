@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ComponentType } from 'react';
 import { MICROCOPY } from '../../brand/copy';
 import {
   ArrowRight,
+  BiteMarkIcon,
   HideIcon,
   Play,
   RotateCcw,
@@ -30,11 +31,11 @@ const CORE_RULES: readonly RuleItem[] = [
     icon: ArrowRight,
     heading: '1. Plan your route.',
     detail:
-      'Tap arrows for up to 14 moves. In order: start from the ranger, collect the backpack, then reach the H helipad.',
+      'Tap arrows for up to 14 steps. In order: start from the ranger, collect the backpack, then reach the H helipad.',
   },
   {
     id: 'cones',
-    icon: ArrowRight,
+    icon: BiteMarkIcon,
     heading: '2. Read every danger tile.',
     detail:
       'Diagonal lines mean Big Rex sees it. Dots mean Dot sees it. A dark numbered badge means multiple dinosaurs can see that tile.',
@@ -56,9 +57,9 @@ const CORE_RULES: readonly RuleItem[] = [
   {
     id: 'rewind',
     icon: RotateCcw,
-    heading: '5. Edit, rewind, retry.',
+    heading: '5. Edit, rewind, run again.',
     detail:
-      'Rewind keeps your plan. Delete last (or press Backspace) to remove the final move. Tap a timeline step to replace/remove it, or use Select to delete several.',
+      'Rewind keeps your plan. Delete last (or press Backspace) to remove the last step. Tap a timeline step to replace or remove it, or use Select to delete several.',
   },
 ] as const;
 
@@ -66,11 +67,11 @@ const MODAL_CSS = `
   @keyframes dd-htp-fade-in {
     from {
       opacity: 0;
-      transform: translateY(8px);
+      transform: translateY(8px) scale(0.97);
     }
     to {
       opacity: 1;
-      transform: translateY(0);
+      transform: translateY(0) scale(1);
     }
   }
 
@@ -92,11 +93,11 @@ const MODAL_CSS = `
 
   .dd-htp-card {
     width: 100%;
-    max-width: 380px;
+    max-width: 400px;
     max-height: calc(100dvh - 2 * var(--dd-space-4));
     overflow-y: auto;
     margin: auto;
-    padding: var(--dd-space-5);
+    padding: var(--dd-space-4) var(--dd-space-5);
     background-color: var(--dd-surface);
     color: var(--dd-text);
     border: var(--dd-stroke) solid var(--dd-outline);
@@ -105,7 +106,7 @@ const MODAL_CSS = `
     font-family: var(--dd-font-ui);
     display: flex;
     flex-direction: column;
-    gap: var(--dd-space-4);
+    gap: var(--dd-space-3);
     animation: dd-htp-fade-in var(--dd-dur-card) var(--dd-ease-out) both;
   }
 
@@ -118,10 +119,10 @@ const MODAL_CSS = `
 
   .dd-htp-title {
     margin: 0;
-    font-family: var(--dd-font-ui);
-    font-size: var(--dd-text-title);
-    line-height: var(--dd-lh-title);
-    font-weight: 800;
+    font-family: var(--dd-font-display);
+    font-size: var(--dd-text-display-m);
+    line-height: var(--dd-lh-display-m);
+    font-weight: 400;
     color: var(--dd-text);
   }
 
@@ -148,6 +149,12 @@ const MODAL_CSS = `
     justify-content: center;
     flex-shrink: 0;
     cursor: pointer;
+    transition: transform var(--dd-dur-instant) var(--dd-ease-out),
+      background-color var(--dd-dur-instant) ease;
+  }
+
+  .dd-htp-close:active {
+    transform: scale(0.95);
   }
 
   .dd-htp-close:focus-visible {
@@ -161,7 +168,7 @@ const MODAL_CSS = `
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--dd-space-3);
+    gap: 10px;
   }
 
   .dd-htp-item {
@@ -172,20 +179,22 @@ const MODAL_CSS = `
   }
 
   .dd-htp-icon {
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     color: var(--dd-text);
-    margin-top: 2px;
+    background-color: color-mix(in srgb, var(--dd-text) 7%, transparent);
+    border-radius: var(--dd-radius-slot);
+    margin-top: 1px;
   }
 
   .dd-htp-copy {
     margin: 0;
-    font-size: var(--dd-text-body);
-    line-height: var(--dd-lh-body);
+    font-size: var(--dd-text-label);
+    line-height: 1.45;
     font-weight: 600;
     color: var(--dd-text-muted);
   }
@@ -203,13 +212,15 @@ const MODAL_CSS = `
     border-radius: var(--dd-radius-key);
     background-color: var(--dd-ranger-500);
     color: var(--dd-white);
-    box-shadow: var(--dd-shadow-key);
+    box-shadow: var(--dd-lip-light), var(--dd-shadow-key);
     font-family: var(--dd-font-ui);
     font-size: var(--dd-text-body);
     line-height: var(--dd-lh-body);
     font-weight: 800;
     cursor: pointer;
-    transition: transform var(--dd-dur-instant) ease-out;
+    transition: transform var(--dd-dur-instant) var(--dd-ease-out),
+      box-shadow var(--dd-dur-instant) var(--dd-ease-out),
+      background-color var(--dd-dur-instant) ease;
   }
 
   .dd-htp-done:active {
@@ -222,16 +233,31 @@ const MODAL_CSS = `
     outline-offset: 2px;
   }
 
+  @media (hover: hover) and (pointer: fine) {
+    .dd-htp-close:hover {
+      background-color: color-mix(in srgb, var(--dd-text) 10%, transparent);
+    }
+
+    .dd-htp-done:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--dd-lip-light), var(--dd-shadow-key-hover);
+      background-color: color-mix(in srgb, var(--dd-fern-400) 20%, var(--dd-ranger-500));
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .dd-htp-card {
       animation: none;
     }
 
-    .dd-htp-done {
+    .dd-htp-done,
+    .dd-htp-close {
       transition: none;
     }
 
-    .dd-htp-done:active {
+    .dd-htp-done:hover,
+    .dd-htp-done:active,
+    .dd-htp-close:active {
       transform: none;
     }
   }
@@ -351,7 +377,7 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
               return (
                 <li key={rule.id} className="dd-htp-item">
                   <span className="dd-htp-icon" aria-hidden="true">
-                    <Icon size={24} strokeWidth={2.5} />
+                    <Icon size={20} strokeWidth={2.5} />
                   </span>
                   <p className="dd-htp-copy">
                     <span className="dd-htp-copy-lead">{rule.heading}</span>{' '}

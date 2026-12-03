@@ -75,6 +75,19 @@ const SHELL_CSS = `
     line-height: var(--dd-lh-body);
     font-weight: 600;
     -webkit-font-smoothing: antialiased;
+    scrollbar-color: var(--dd-text-muted) transparent;
+    scrollbar-width: thin;
+  }
+
+  ::selection {
+    background-color: var(--dd-amber-400);
+    color: var(--dd-canopy-900);
+  }
+
+  button {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    user-select: none;
   }
 
   .dd-shell {
@@ -109,16 +122,20 @@ const SHELL_CSS = `
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--dd-space-2);
+    gap: 6px;
   }
 
   .dd-park-number {
     font-family: var(--dd-font-display);
-    font-size: var(--dd-text-display-m);
-    line-height: var(--dd-lh-display-m);
+    font-size: clamp(18px, 4.6vw, 22px);
+    line-height: 1.15;
+    letter-spacing: 0.01em;
     font-weight: 400;
     font-variant-numeric: tabular-nums;
     margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .dd-icon-btn {
@@ -134,14 +151,15 @@ const SHELL_CSS = `
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: transform var(--dd-dur-instant) ease-out;
+    transition: transform var(--dd-dur-instant) var(--dd-ease-out),
+      box-shadow var(--dd-dur-instant) var(--dd-ease-out),
+      background-color var(--dd-dur-instant) ease;
   }
 
   .dd-icon-btn:active {
     transform: translateY(3px);
     box-shadow: none;
   }
-
 
   .dd-wordmark {
     margin: 0;
@@ -160,10 +178,6 @@ const SHELL_CSS = `
     line-height: var(--dd-lh-body);
   }
 
-
-
-
-
   .dd-btn-primary {
     min-height: 56px;
     min-width: 200px;
@@ -174,17 +188,20 @@ const SHELL_CSS = `
     border-radius: var(--dd-radius-l);
     background-color: var(--dd-action);
     color: var(--dd-action-text);
-    box-shadow: var(--dd-shadow-button);
+    box-shadow: var(--dd-lip-light), var(--dd-shadow-button);
     font-family: var(--dd-font-ui);
     font-size: var(--dd-text-body);
     line-height: var(--dd-lh-body);
     font-weight: 800;
+    letter-spacing: 0.01em;
     cursor: pointer;
-    transition: transform var(--dd-dur-instant) ease-out;
+    transition: transform var(--dd-dur-instant) var(--dd-ease-out),
+      box-shadow var(--dd-dur-instant) var(--dd-ease-out),
+      background-color var(--dd-dur-instant) ease;
   }
 
   .dd-btn-primary:active {
-    transform: translateY(3px);
+    transform: translateY(4px);
     box-shadow: none;
     background-color: var(--dd-escape-700);
     color: var(--dd-white);
@@ -198,16 +215,18 @@ const SHELL_CSS = `
     border-radius: var(--dd-radius-key);
     background-color: var(--dd-ranger-500);
     color: var(--dd-white);
-    box-shadow: var(--dd-shadow-key);
+    box-shadow: var(--dd-lip-light), var(--dd-shadow-key);
     font-family: var(--dd-font-ui);
     font-size: var(--dd-text-label);
     line-height: var(--dd-lh-label);
     font-weight: 800;
     cursor: pointer;
-    transition: transform var(--dd-dur-instant) ease-out;
+    transition: transform var(--dd-dur-instant) var(--dd-ease-out),
+      box-shadow var(--dd-dur-instant) var(--dd-ease-out),
+      background-color var(--dd-dur-instant) ease;
   }
 
-  .dd-btn-secondary:active {
+  .dd-btn-secondary:active:not(:disabled) {
     transform: translateY(3px);
     box-shadow: none;
   }
@@ -232,6 +251,7 @@ const SHELL_CSS = `
     min-height: var(--dd-tap-min);
     padding: 0 var(--dd-space-2);
     border: none;
+    border-radius: var(--dd-radius-slot);
     background: none;
     color: var(--dd-text-muted);
     font-family: var(--dd-font-ui);
@@ -239,38 +259,38 @@ const SHELL_CSS = `
     font-size: var(--dd-text-label);
     cursor: pointer;
     text-decoration: none;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 2px;
+    transition: transform var(--dd-dur-instant) var(--dd-ease-out),
+      color var(--dd-dur-instant) ease;
   }
 
-  .dd-btn-tertiary:hover {
-    text-decoration: underline;
+  .dd-btn-tertiary:active:not(:disabled) {
+    transform: scale(0.97);
   }
 
   .dd-header-left {
     display: flex;
     align-items: center;
-    gap: var(--dd-space-2);
+    gap: 6px;
     min-width: 0;
-  }
-
-  .dd-park-number {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .dd-streak {
     min-height: 28px;
-    padding: 0 var(--dd-space-2);
-    border-radius: 14px;
+    padding: 0 8px;
+    border-radius: var(--dd-radius-pill);
     border: var(--dd-stroke) solid var(--dd-outline);
     background-color: var(--dd-amber-400);
     color: var(--dd-canopy-900);
+    box-shadow: 0 2px 0 var(--dd-outline);
     display: inline-flex;
     align-items: center;
     gap: var(--dd-space-1);
-    font-size: var(--dd-text-label);
+    font-size: var(--dd-text-caption);
     font-weight: 800;
     white-space: nowrap;
+    flex-shrink: 0;
   }
 
   /* Shared slide-up sheet (result card, leaderboard): BG §10.5, §11.5 */
@@ -301,12 +321,13 @@ const SHELL_CSS = `
     display: flex;
     flex-direction: column;
     gap: var(--dd-space-3);
-    animation: dd-sheet-up var(--dd-dur-card) var(--dd-ease-out);
+    animation: dd-sheet-up var(--dd-dur-card) var(--dd-ease-drawer);
   }
 
   .dd-header-tools {
     display: flex;
-    gap: var(--dd-space-2);
+    gap: 6px;
+    flex-shrink: 0;
   }
 
   .dd-shell[data-mode='play'] {
@@ -314,11 +335,11 @@ const SHELL_CSS = `
     gap: var(--dd-space-2);
   }
 
-  /* BG §11.4, N1: tighten outer play frame on short phones (375×667) while keeping 8 px safe edge & >= 44 px tap targets. */
+  /* BG §11.4, N1: tighten outer play frame on short phones (375×667) while keeping safe edges & >= 44 px tap targets. */
   @media (max-height: 720px) {
     .dd-shell[data-mode='play'] {
-      padding-top: max(6px, env(safe-area-inset-top));
-      padding-bottom: max(6px, env(safe-area-inset-bottom));
+      padding-top: max(4px, env(safe-area-inset-top));
+      padding-bottom: max(4px, env(safe-area-inset-bottom));
       gap: var(--dd-space-1);
     }
   }
@@ -338,6 +359,32 @@ const SHELL_CSS = `
     outline-offset: 2px;
   }
 
+  /* Pointer-gated hover feedback (never triggers sticky hover on touch screens) */
+  @media (hover: hover) and (pointer: fine) {
+    .dd-icon-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--dd-shadow-key-hover);
+      background-color: color-mix(in srgb, var(--dd-amber-400) 14%, var(--dd-surface));
+    }
+
+    .dd-btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--dd-lip-light), var(--dd-shadow-button-hover);
+      background-color: color-mix(in srgb, var(--dd-amber-400) 18%, var(--dd-action));
+    }
+
+    .dd-btn-secondary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: var(--dd-lip-light), var(--dd-shadow-key-hover);
+      background-color: color-mix(in srgb, var(--dd-fern-400) 20%, var(--dd-ranger-500));
+    }
+
+    .dd-btn-tertiary:hover:not(:disabled) {
+      color: var(--dd-text);
+      text-decoration: underline;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .dd-sheet {
       animation: none;
@@ -345,13 +392,18 @@ const SHELL_CSS = `
 
     .dd-icon-btn,
     .dd-btn-primary,
-    .dd-btn-secondary {
+    .dd-btn-secondary,
+    .dd-btn-tertiary {
       transition: none;
     }
 
+    .dd-icon-btn:hover,
+    .dd-btn-primary:hover,
+    .dd-btn-secondary:hover,
     .dd-icon-btn:active,
     .dd-btn-primary:active,
-    .dd-btn-secondary:active {
+    .dd-btn-secondary:active,
+    .dd-btn-tertiary:active {
       transform: none;
     }
   }

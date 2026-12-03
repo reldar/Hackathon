@@ -1,6 +1,6 @@
-import splashUrl from '../../../assets/splash/dd_splash_park.svg';
 import { formatDailyPlayersLabel, MICROCOPY, TAGLINES, WORDMARK } from '../../brand/copy';
 import { DashPrintMark } from '../components/Icons';
+import { SplashParkScene } from '../components/SplashParkScene';
 
 export interface StartScreenProps {
   /** Omitted or 0 when the count is unavailable: the line is hidden, never "0 rangers" (N6). */
@@ -14,6 +14,17 @@ export interface StartScreenProps {
 }
 
 const START_CSS = `
+  @keyframes dd-hero-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
   .dd-start {
     flex: 1;
     display: flex;
@@ -36,6 +47,7 @@ const START_CSS = `
     gap: var(--dd-space-5);
     padding-bottom: var(--dd-space-3);
     min-height: 0;
+    animation: dd-hero-in var(--dd-dur-card) var(--dd-ease-out) both;
   }
 
   .dd-start-top {
@@ -125,6 +137,12 @@ const START_CSS = `
       padding-bottom: var(--dd-space-2);
     }
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dd-start-hero {
+      animation: none;
+    }
+  }
 `;
 
 /** First screen (M3/M8 · R10, BG §7.4, §11.3, §11.6): cohesive hero up top, one Start button in the thumb zone. */
@@ -141,7 +159,7 @@ export function StartScreen({ playerCount, darkFrame, moodLabel, onStart, onPrac
           <p className="dd-tagline">{TAGLINES.primary}</p>
         </div>
         <figure className="dd-splash-figure">
-          <img className="dd-splash" src={splashUrl} width={320} height={200} alt="" />
+          <SplashParkScene />
           {moodLabel ? <figcaption className="dd-mood-caption">{moodLabel}</figcaption> : null}
         </figure>
       </div>

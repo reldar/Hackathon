@@ -22,11 +22,11 @@ const TOAST_CSS = `
   @keyframes dd-toast-enter {
     from {
       opacity: 0;
-      transform: translateY(8px);
+      transform: translateY(8px) scale(0.97);
     }
     to {
       opacity: 1;
-      transform: translateY(0);
+      transform: translateY(0) scale(1);
     }
   }
 
@@ -83,6 +83,12 @@ const TOAST_CSS = `
     justify-content: center;
     flex-shrink: 0;
     cursor: pointer;
+    transition: transform var(--dd-dur-instant) var(--dd-ease-out),
+      background-color var(--dd-dur-instant) ease;
+  }
+
+  .dd-toast-dismiss:active {
+    transform: scale(0.94);
   }
 
   .dd-toast-dismiss:focus-visible {
@@ -90,9 +96,23 @@ const TOAST_CSS = `
     outline-offset: 2px;
   }
 
+  @media (hover: hover) and (pointer: fine) {
+    .dd-toast-dismiss:hover {
+      background-color: color-mix(in srgb, var(--dd-sand-50) 14%, transparent);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .dd-toast {
       animation: none;
+    }
+
+    .dd-toast-dismiss {
+      transition: none;
+    }
+
+    .dd-toast-dismiss:active {
+      transform: none;
     }
   }
 `;

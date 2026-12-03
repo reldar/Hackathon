@@ -50,9 +50,9 @@ const PLAY_CSS = `
     display: flex; align-items: center; justify-content: center; gap: var(--dd-space-2); flex-wrap: wrap; }
   .dd-heat-toggle { display: inline-flex; align-items: center; gap: var(--dd-space-1); }
   .dd-play-controls { width: 100%; display: flex; flex-direction: column; gap: var(--dd-space-2); }
-  /* BG §11.4, N1: tighten non-tap gaps on 375×667 so selected-slot / heatmap / practice rows never overflow <= 667 px. */
+  /* BG §11.4, N1: keep >= 6 px tap spacing and zero vertical clip on 375×667 even with heatmap + plan tools open. */
   @media (max-height: 720px) {
-    .dd-play { gap: var(--dd-space-1); }
+    .dd-play { gap: 6px; }
     .dd-play-line { row-gap: 2px; column-gap: var(--dd-space-2); }
     .dd-play-line[data-empty='true'] { display: none; }
     .dd-play-controls { gap: 6px; }
@@ -64,15 +64,22 @@ function readReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 }
 
-/** BG §11.4 fallback 3: clamp tiles to 40 px on short phones (375×667). */
-function useShortScreen(): boolean {
-  const [short, setShort] = useState(() => typeof window !== 'undefined' && window.innerHeight < 720);
+/** BG §11.4 fallback 3: clamp tiles on short phones so 2×7 timeline + heatmap + full-width Run never clip at 375×667. */
+function readBoardMaxTilePx(): number | undefined {
+  if (typeof window === 'undefined') return undefined;
+  if (window.innerHeight < 700) return 36;
+  if (window.innerHeight < 740) return 40;
+  return undefined;
+}
+
+function useBoardMaxTilePx(): number | undefined {
+  const [maxTile, setMaxTile] = useState<number | undefined>(readBoardMaxTilePx);
   useEffect(() => {
-    const onResize = () => setShort(window.innerHeight < 720);
+    const onResize = () => setMaxTile(readBoardMaxTilePx());
     window.addEventListener('resize', onResize, { passive: true });
     return () => window.removeEventListener('resize', onResize);
   }, []);
-  return short;
+  return maxTile;
 }
 
 /** Plan → preview → run → result → rewind loop (M2 · R10–R12, BG §10.3–10.4, §11.4). */
@@ -80,7 +87,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
   const level = daily.level;
   const isPractice = daily.isPractice;
   const initial = useMemo(() => createInitialState(level), [level]);
-  const shortScreen = useShortScreen();
+  const boardMaxTilePx = useBoardMaxTilePx();
 
   const [plan, setPlan] = useState<Action[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
@@ -512,7 +519,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
           phase === 'plan' && picked ? Array.from(picked).sort((a, b) => a - b) : null
         }
         {...(frame ? { effects: frame.effects } : {})}
-        {...(shortScreen ? { maxTilePx: 40 } : {})}
+        {...(boardMaxTilePx !== undefined ? { maxTilePx: boardMaxTilePx } : {})}
       />
       <div className="dd-play-line" data-empty={playLineEmpty ? 'true' : 'false'}>
         <span aria-live="polite">{line}</span>
@@ -546,19 +553,19 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
           actions={
             phase !== 'plan' || plan.length === 0 ? null : picked ? (
               <>
-                <button type="button" className="dd-btn-tertiary" disabled={picked.size === 0} onClick={deletePicked}>
+                <button type="button" className="dd-btn-tertiary dd-plan-action dd-plan-action-clear" disabled={picked.size === 0} onClick={deletePicked}>
                   {formatDeleteStepsLabel(picked.size)}
                 </button>
-                <button type="button" className="dd-btn-tertiary" onClick={cancelSelecting}>
+                <button type="button" className="dd-btn-tertiary dd-plan-action" onClick={cancelSelecting}>
                   {MICROCOPY.cancelButton}
                 </button>
               </>
             ) : selected !== null ? (
               <>
-                <button type="button" className="dd-btn-tertiary" onClick={removeStep}>
+                <button type="button" className="dd-btn-tertiary dd-plan-action" onClick={removeStep}>
                   Remove step {selected + 1}
                 </button>
-                <button type="button" className="dd-btn-tertiary" onClick={askClearAll}>
+                <button type="button" className="dd-btn-tertiary dd-plan-action dd-plan-action-clear" onClick={askClearAll}>
                   {MICROCOPY.clearAllButton}
                 </button>
               </>

@@ -92,9 +92,12 @@
   /* Borders & shadows (hard "sticker" shadows, no blur) */
   --dd-stroke:        2px;
   --dd-shadow-button: 0 4px 0 var(--dd-canopy-900);
+  --dd-shadow-button-hover: 0 5px 0 var(--dd-canopy-900);
   --dd-shadow-key:    0 3px 0 var(--dd-canopy-900);
+  --dd-shadow-key-hover: 0 4px 0 var(--dd-canopy-900);
   --dd-shadow-card:   0 6px 0 var(--dd-canopy-900);
   --dd-shadow-board:  0 4px 0 rgba(16, 41, 31, 0.18);
+  --dd-lip-light:     inset 0 2px 0 rgba(255, 255, 255, 0.28);
 
   /* Sizing */
   --dd-tap-min: 44px;
@@ -102,14 +105,15 @@
   --dd-key:     52px;
 
   /* Motion */
-  --dd-dur-instant:   80ms;
+  --dd-dur-instant:   110ms;
   --dd-dur-quick:     160ms;
   --dd-dur-step:      400ms;
   --dd-dur-step-fast: 120ms;
-  --dd-dur-card:      280ms;
+  --dd-dur-card:      260ms;
   --dd-dur-celebrate: 1200ms;
-  --dd-ease-out:   cubic-bezier(0.2, 0.8, 0.2, 1);
-  --dd-ease-pop:   cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  --dd-ease-out:    cubic-bezier(0.23, 1, 0.32, 1);
+  --dd-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dd-ease-pop:    cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
 
 /* Desktop display type scale (×1.25 at ≥ 768 px, §6.2) */

@@ -1145,7 +1145,7 @@ export function renderBoard(
           drawStartTile(ctx, tx, ty, tilePx);
           break;
         case 'rock':
-          drawRockTile(ctx, tx, ty, tilePx);
+          drawRockTile(ctx, tx, ty, tilePx, col + row);
           break;
         case 'fern':
           drawFernTile(ctx, tx, ty, tilePx, {

@@ -50,8 +50,8 @@ export interface BoardCanvasProps {
   /** Playback & signature animation effects driven by `playbackController.ts` (H6). */
   readonly effects?: BoardRenderEffects;
   /**
-   * Optional upper bound on tile size (e.g. `40` for compact 375×667 fallback, BG §11.4).
-   * Always remains clamped inside `[board.minTile, board.maxTile]` (`40..64` px).
+   * Optional upper bound on tile size (e.g. `40` on short phones or `36` on 375×667
+   * compact screens, BG §11.4). Defaults to `[board.minTile, board.maxTile]` (`40..64` px).
    */
   readonly maxTilePx?: number;
   /** Optional explicit tile size override in CSS px (clamped `40..64` px). */
@@ -71,9 +71,10 @@ export interface BoardCanvasProps {
 function clampTilePx(px: number, maxTilePx?: number): number {
   const upper =
     maxTilePx !== undefined
-      ? Math.max(board.minTile, Math.min(board.maxTile, Math.floor(maxTilePx)))
+      ? Math.max(32, Math.min(board.maxTile, Math.floor(maxTilePx)))
       : board.maxTile;
-  return Math.max(board.minTile, Math.min(upper, Math.floor(px)));
+  const lower = Math.min(board.minTile, upper);
+  return Math.max(lower, Math.min(upper, Math.floor(px)));
 }
 
 function readViewportWidth(): number {

@@ -39,29 +39,22 @@ const TIMELINE_CSS = `
   .dd-timeline-head { display: flex; justify-content: space-between; align-items: center;
     font-weight: 800; font-size: var(--dd-text-label); line-height: var(--dd-lh-label); }
   .dd-timeline-head p { margin: 0; }
-  .dd-timeline-tools { display: flex; align-items: center; gap: var(--dd-space-2); }
+  .dd-timeline-tools { display: flex; align-items: center; gap: 6px; }
   .dd-timeline-tools .dd-btn-tertiary { padding: 0 var(--dd-space-1); }
   .dd-timeline-tools .dd-plan-action {
-    min-height: var(--dd-tap-min); padding: 0 var(--dd-space-2); border: 2px solid;
-    border-radius: var(--dd-radius-slot); box-shadow: 0 2px 0 currentColor;
-    color: var(--dd-canopy-900); font-size: var(--dd-text-caption); line-height: var(--dd-lh-caption);
+    min-height: var(--dd-tap-min); padding: 0 9px; border: var(--dd-stroke) solid var(--dd-outline);
+    border-radius: var(--dd-radius-slot); background-color: var(--dd-white); color: var(--dd-canopy-900);
+    box-shadow: 0 2px 0 var(--dd-outline); font-size: var(--dd-text-caption); line-height: var(--dd-lh-caption);
     text-decoration: none; white-space: nowrap;
+    transition: transform var(--dd-dur-instant) var(--dd-ease-out),
+      box-shadow var(--dd-dur-instant) var(--dd-ease-out),
+      background-color var(--dd-dur-instant) ease;
   }
-  .dd-timeline-tools .dd-plan-action:hover:not(:disabled) { filter: brightness(0.96); text-decoration: none; }
+  .dd-timeline-tools .dd-plan-action-clear { color: var(--dd-chomp-700); }
   .dd-timeline-tools .dd-plan-action:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
   .dd-timeline-tools .dd-plan-action:focus-visible { outline: 3px solid var(--dd-focus); outline-offset: 2px; }
   .dd-timeline-tools .dd-plan-action:disabled { opacity: 0.55; cursor: default; box-shadow: none; }
-  .dd-timeline-tools .dd-plan-action-delete {
-    border-color: var(--dd-pack-500); background: color-mix(in srgb, var(--dd-pack-500) 12%, var(--dd-white));
-  }
-  .dd-timeline-tools .dd-plan-action-select {
-    border-color: var(--dd-ranger-500); background: color-mix(in srgb, var(--dd-ranger-500) 12%, var(--dd-white));
-  }
-  .dd-timeline-tools .dd-plan-action-clear {
-    border-color: var(--dd-chomp-700); background: color-mix(in srgb, var(--dd-chomp-500) 12%, var(--dd-white));
-    color: var(--dd-chomp-700);
-  }
-  .dd-counter { font-variant-numeric: tabular-nums; }
+  .dd-counter { font-variant-numeric: tabular-nums; margin-left: 2px; }
   .dd-slots { list-style: none; margin: 0; padding: 6px 0 0; display: grid; width: 100%;
     grid-template-columns: repeat(7, minmax(44px, 1fr)); column-gap: 6px; row-gap: 12px; }
   .dd-slots li { position: relative; display: flex; }
@@ -69,11 +62,15 @@ const TIMELINE_CSS = `
     display: inline-flex; align-items: center; justify-content: center; position: relative;
     font-family: var(--dd-font-ui); font-size: var(--dd-text-caption); font-weight: 800;
     background-color: transparent; color: var(--dd-text-muted);
-    border: 2px dashed color-mix(in srgb, var(--dd-text) 28%, transparent); }
+    border: 2px dashed color-mix(in srgb, var(--dd-text) 28%, transparent);
+    transition: transform var(--dd-dur-instant) var(--dd-ease-out),
+      background-color var(--dd-dur-instant) ease,
+      border-color var(--dd-dur-instant) ease; }
   .dd-slot-par { border: 2px dashed var(--dd-amber-400); color: var(--dd-text);
     background-color: color-mix(in srgb, var(--dd-amber-400) 14%, transparent); }
   .dd-slot-filled { background-color: var(--dd-white); color: var(--dd-canopy-900);
-    border: 2px solid var(--dd-outline); cursor: pointer; }
+    border: 2px solid var(--dd-outline); box-shadow: 0 2px 0 var(--dd-outline); cursor: pointer; }
+  .dd-slot-filled:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
   .dd-slot-selected { border: 3px solid var(--dd-pack-500);
     background-color: color-mix(in srgb, var(--dd-pack-500) 12%, var(--dd-white)); }
   .dd-slot-current { border: 3px solid var(--dd-escape-500); transform: scale(1.08); }
@@ -90,10 +87,27 @@ const TIMELINE_CSS = `
     width: 16px; height: 16px; border-radius: 8px;
     display: flex; align-items: center; justify-content: center; pointer-events: none;
     background-color: var(--dd-amber-400); color: var(--dd-canopy-900); border: 1.5px solid var(--dd-outline); }
-  @media (max-height: 720px) {
-    .dd-slots { padding-top: 5px; row-gap: 10px; }
+  @media (hover: hover) and (pointer: fine) {
+    .dd-timeline-tools .dd-plan-action:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 0 var(--dd-outline);
+      background-color: var(--dd-sand-50);
+      text-decoration: none;
+    }
+    .dd-slot-filled:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 0 var(--dd-outline);
+      background-color: var(--dd-sand-50);
+    }
   }
-  @media (prefers-reduced-motion: reduce) { .dd-slot-current { transform: none; } }
+  @media (max-height: 720px) {
+    .dd-slots { padding-top: 4px; row-gap: 8px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dd-slot, .dd-timeline-tools .dd-plan-action { transition: none; }
+    .dd-slot-current, .dd-slot-filled:hover, .dd-slot-filled:active,
+    .dd-timeline-tools .dd-plan-action:hover, .dd-timeline-tools .dd-plan-action:active { transform: none; }
+  }
 `;
 
 /** 14-slot plan timeline (R11, BG §10.4): locked 2×7 grid aligned to the board column. */
