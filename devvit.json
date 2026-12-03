@@ -1,12 +1,14 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "dino-dash",
+  "name": "dino-dash-dev-fase",
   "permissions": {
     "redis": true,
     "reddit": {
       "enable": true,
       "scope": "user",
-      "asUser": ["SUBMIT_COMMENT"]
+      "asUser": [
+        "SUBMIT_COMMENT"
+      ]
     }
   },
   "post": {
@@ -39,5 +41,8 @@
   "scripts": {
     "dev": "vite build --watch",
     "build": "vite build"
+  },
+  "dev": {
+    "subreddit": "dino_dash_dev_fas_dev"
   }
 }

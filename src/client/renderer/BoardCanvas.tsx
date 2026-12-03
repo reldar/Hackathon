@@ -45,6 +45,8 @@ export interface BoardCanvasProps {
   readonly isPlanning?: boolean;
   /** Ranger tile after each planned step; drawn as a numbered trail while planning. */
   readonly planPath?: readonly Coord[] | null;
+  /** Zero-based timeline indices to emphasize on the board (used by select-to-delete mode). */
+  readonly highlightedPlanSteps?: readonly number[] | null;
   /** Playback & signature animation effects driven by `playbackController.ts` (H6). */
   readonly effects?: BoardRenderEffects;
   /**
@@ -96,6 +98,7 @@ export function BoardCanvas({
   showHeatmap = false,
   isPlanning = true,
   planPath = null,
+  highlightedPlanSteps = null,
   effects,
   maxTilePx,
   tilePx: tilePxOverride,
@@ -207,6 +210,7 @@ export function BoardCanvas({
         showHeatmap,
         isPlanning,
         planPath,
+        highlightedPlanSteps,
         effects: mergedEffects,
       };
 
@@ -219,6 +223,7 @@ export function BoardCanvas({
     heatmap,
     isPlanning,
     planPath,
+    highlightedPlanSteps,
     level,
     previewState,
     resolvedTilePx,

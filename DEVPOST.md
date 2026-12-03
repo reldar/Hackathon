@@ -54,7 +54,7 @@ We wanted a daily Reddit puzzle built around **funny failure**. Most daily games
 
 ## What it does
 
-Dino Dash runs directly inside a Reddit Interactive Post. Each day presents a shared 8x8 dinosaur park. You queue up to 14 steps (`U`, `D`, `L`, `R`, or **Hide**) on a visual timeline, tap slots to inspect ghost previews of future patrol positions, and press **Run**.
+Dino Dash runs directly inside a Reddit Interactive Post. Each day presents a shared 8x8 dinosaur park. You queue up to 14 steps (`U`, `D`, `L`, `R`, or **Hide/Wait**) on a visual timeline, tap slots to inspect ghost previews of future patrol positions, and press **Run**.
 
 During playback, each 400 ms step resolves in strict deterministic order: your ranger moves or hides on a fern, twigs alert dinosaurs within Manhattan distance 2, dinosaurs advance along fixed patrols, and the board checks for catches or a backpack-plus-helipad escape. After your first run, you can toggle the community **"Eaten here" heatmap**, compare your step count on the **Snoovatar leaderboard**, post a spoiler-free two-line result comment to the thread, or practice any of the 7 archived parks.
 

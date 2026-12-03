@@ -42,7 +42,7 @@ ranks on a daily leaderboard.
 ## 5. User stories
 
 ● US1. As a player, I can start today's park in one tap without a tutorial.
-- US2. As a player, I can build and edit a 14-step plan by tapping arrows and Hide.
+- US2. As a player, I can build and edit a 14-step plan by tapping arrows and Hide/Wait.
 - US3. As a player, I can watch my plan play out and clearly see where and why I got caught.
 - US4. As a player, I can rewind and edit my existing plan instead of starting over.
 - US5. As a player, I can see my step count compared with par and my rank today.
@@ -60,7 +60,7 @@ Priority: P0 = must ship · P1 = should ship · P2 = only if time allows.
 | ID | Requirement | Priority |
 | --- | --- | --- |
 | R1 | The park is an 8×8 grid with tiles: ground, rock, fern, twig, start, backpack, helipad. | P0 |
-| R2 | Player actions: move up/down/left/right, or Hide (stay in place; on a fern, the player can't be seen that step). Moving into a rock or off the grid isn't allowed. | P0 |
+| R2 | Player actions: move up/down/left/right, or Hide/Wait (stay in place; on a fern, the player can't be seen that step). Moving into a rock or off the grid isn't allowed. | P0 |
 | R3 | Each step resolves in this fixed order: player action → twig noise (stepping on a twig turns any dinosaur within 2 tiles to face the twig for that beat without leaving its patrol tile, with a sound-wave ring) → dinosaurs move → caught check → win check. | P0 |
 | R4 | Caught = a dinosaur shares the player's tile, swaps tiles head-on with the player on the same beat, or sees the player in its vision cone while not hidden on a fern. Rocks block vision. | P0 |
 | R5 | Win = the player has picked up the backpack and is on the helipad within 14 steps. | P0 |

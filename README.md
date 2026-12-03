@@ -11,7 +11,7 @@ Built on **Devvit Web** as a Reddit Interactive Post for Reddit's Game of the Da
 Every UTC day loads the same 8x8 **Park** for every ranger. You do not steer in real time. Instead, you build a complete **Plan** on a 14-slot **Timeline**, preview future positions by tapping slots, then press **Run** to watch the whole escape play out.
 
 - **Goal:** Pick up the **Backpack**, then finish on the **Helipad** (`H`) within 14 steps. Reaching the helipad without the backpack does not escape.
-- **Timeline:** Up to 14 steps (`U`, `D`, `L`, `R`, or **Hide**). Tapping a filled slot previews ghost positions (40% opacity, dashed outline) and dinosaur vision cones at that step without giving away caught warnings.
+- **Timeline:** Up to 14 steps (`U`, `D`, `L`, `R`, or **Hide/Wait**). Tapping a filled slot previews ghost positions (40% opacity, dashed outline) and dinosaur vision cones at that step without giving away caught warnings.
 - **Rewind:** Getting caught never clears your work. Pressing **Rewind** keeps your plan in place so you can tweak one or two steps and try again right away.
 - **Par:** Every park ships with an exact solver-verified **Par** (minimum steps needed to escape).
 
@@ -21,7 +21,7 @@ Every UTC day loads the same 8x8 **Park** for every ranger. You do not steer in 
 |---|---|
 | **Big Rex** (T-Rex) | Walks a fixed **Patrol**. Sees a 2-tile forward **Vision cone** (4 tiles: 1 ahead, plus 3 across at depth 2), drawn with a diagonal hatch pattern. |
 | **Dot** (Raptor) | Walks a fixed **Patrol** loop. Sees a 1-tile 8-direction **Vision cone** ring around its tile, drawn with a dot-grid pattern. |
-| **Fern** | Using **Hide** while standing on a fern keeps you unseen even inside a vision cone. Hiding on bare ground does not hide you. |
+| **Fern** | Using **Hide/Wait** while standing on a fern keeps you unseen even inside a vision cone. Waiting on bare ground does not hide you. |
 | **Twig** | Stepping onto a twig snaps it and alerts any dinosaur within Manhattan distance 2, turning them to face the twig for that step without leaving their patrol tile. |
 | **Rock** | Impassable obstacle that blocks movement and blocks dinosaur line of sight. |
 | **Backpack** | Required pickup before the helipad opens. |
@@ -31,7 +31,7 @@ Every UTC day loads the same 8x8 **Park** for every ranger. You do not steer in 
 
 Client and server execute the exact same pure simulation module (`src/shared/sim.ts`). Every step resolves in this fixed order:
 
-1. **Player action:** Move one orthogonal tile (`U`, `D`, `L`, `R`) or **Hide** in place. Moves into rocks or outside the 8x8 grid are rejected.
+1. **Player action:** Move one orthogonal tile (`U`, `D`, `L`, `R`) or **Hide/Wait** in place. Moves into rocks or outside the 8x8 grid are rejected.
 2. **Twig noise:** If you stepped onto a twig, dinosaurs within Manhattan distance 2 turn to face that twig for this step without leaving their patrol tile.
 3. **Dinosaur movement:** Non-alerted dinosaurs advance one tile along their fixed patrol.
 4. **Caught check:** You are **Caught** if you share a tile with a dinosaur, swap tiles head-on with a dinosaur on the same step, or stand inside an unblocked vision cone while not hidden on a fern.
@@ -56,8 +56,9 @@ Client and server execute the exact same pure simulation module (`src/shared/sim
 
 ### Mobile and Touch (375 px phone-first)
 
-- Tap the directional action pad (`Up`, `Down`, `Left`, `Right`, `Hide`) in the lower thumb zone to append steps. Every tap target is at least 44x44 px.
+- Tap the directional action pad (`Up`, `Down`, `Left`, `Right`, `Hide/Wait`) in the lower thumb zone to append steps. Every tap target is at least 44x44 px.
 - Tap any slot on the 14-slot timeline to inspect its ghost preview, replace the action, or remove it.
+- Use **Delete last** beside the timeline controls to remove the final planned move.
 - Tap **Run** to execute the plan, fast-forward during playback, and **Rewind** after a run to edit without losing your plan.
 
 ### Desktop Keyboard
@@ -65,7 +66,7 @@ Client and server execute the exact same pure simulation module (`src/shared/sim
 | Key | Action |
 |---|---|
 | `ArrowUp` / `ArrowDown` / `ArrowLeft` / `ArrowRight` | Add directional step (or replace selected slot) |
-| `H` or `Space` | Add **Hide** step |
+| `H` or `Space` | Add **Hide/Wait** step |
 | `Enter` | **Run** plan |
 | `Backspace` | Remove last step (or selected slot) |
 | `R` | **Rewind** back to planning |

@@ -21,7 +21,7 @@ const KEYS: readonly { action: Action; label: string }[] = [
   { action: 'U', label: 'Plan step up' },
   { action: 'D', label: 'Plan step down' },
   { action: 'R', label: 'Plan step right' },
-  { action: 'HIDE', label: 'Plan hide' },
+  { action: 'HIDE', label: 'Plan hide/wait' },
 ];
 
 const PAD_CSS = `
@@ -52,13 +52,13 @@ const PAD_CSS = `
   @media (max-width: 599px) {
     .dd-pad { flex-wrap: nowrap; }
     .dd-key { width: 44px; }
-    .dd-key-hide { width: 54px; }
+    .dd-key-hide { width: 60px; font-size: 10px; }
     .dd-run, .dd-ff { min-width: 0; flex: 1 1 auto; padding: 0 var(--dd-space-2); }
   }
   @media (prefers-reduced-motion: reduce) { .dd-key, .dd-key-shake { transition: none; animation: none; } }
 `;
 
-/** One-row action pad (BG §11.4 fallback 2): ◀ ▲ ▼ ▶ Hide + the single orange Run button. */
+/** One-row action pad (BG §11.4 fallback 2): ◀ ▲ ▼ ▶ Hide/Wait + the single orange Run button. */
 export function ActionPad({ running, keysDisabled, canRun, shakeKey, fast, onAction, onRun, onFastForward }: ActionPadProps) {
   return (
     <div className="dd-pad">
