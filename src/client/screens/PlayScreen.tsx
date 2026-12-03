@@ -54,6 +54,7 @@ const PLAY_CSS = `
   @media (max-height: 720px) {
     .dd-play { gap: var(--dd-space-1); }
     .dd-play-line { row-gap: 2px; column-gap: var(--dd-space-2); }
+    .dd-play-line[data-empty='true'] { display: none; }
     .dd-play-controls { gap: 6px; }
     .dd-play .dd-timeline { gap: var(--dd-space-1); }
   }
@@ -492,6 +493,9 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
       ? rewindCaughtAt
       : null;
 
+  const showHeatmapControls = phase === 'plan' && selected === null && !message && hasRun && !isPractice;
+  const playLineEmpty = !line && !(phase === 'plan' && selected === null && !message && showHeatmap && heatmap) && !showHeatmapControls;
+
   return (
     <div className="dd-play">
       <style>{PLAY_CSS}</style>
@@ -507,16 +511,13 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
         {...(frame ? { effects: frame.effects } : {})}
         {...(shortScreen ? { maxTilePx: 40 } : {})}
       />
-      <div className="dd-play-line">
+      <div className="dd-play-line" data-empty={playLineEmpty ? 'true' : 'false'}>
         <span aria-live="polite">{line}</span>
-        {phase === 'plan' && selected !== null && (
-          <button type="button" className="dd-btn-tertiary" onClick={removeStep}>Remove step {selected + 1}</button>
-        )}
         {phase === 'plan' && selected === null && !message && showHeatmap && heatmap && (
           <HeatmapLegend totalCatches={heatmap.totalCatches} />
         )}
         {/* BG §16.1 strict rule: unlocked after the first daily run, off until the ranger turns it on. */}
-        {phase === 'plan' && selected === null && !message && hasRun && !isPractice && (
+        {showHeatmapControls && (
           <button
             type="button"
             className="dd-btn-tertiary dd-heat-toggle"
@@ -549,6 +550,15 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
                   {MICROCOPY.cancelButton}
                 </button>
               </>
+            ) : selected !== null ? (
+              <>
+                <button type="button" className="dd-btn-tertiary" onClick={removeStep}>
+                  Remove step {selected + 1}
+                </button>
+                <button type="button" className="dd-btn-tertiary" onClick={askClearAll}>
+                  {MICROCOPY.clearAllButton}
+                </button>
+              </>
             ) : (
               <>
                 <button type="button" className="dd-btn-tertiary" onClick={startSelecting}>
@@ -564,10 +574,12 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
         <ActionPad
           running={phase === 'run'}
           keysDisabled={phase !== 'plan' || picked !== null || confirmingClear || (selected === null && plan.length >= MAX_STEPS)}
+          canUndo={phase === 'plan' && picked === null && !confirmingClear && plan.length > 0}
           canRun={phase === 'plan' && picked === null && !confirmingClear && plan.length > 0}
           shakeKey={shakeKey}
           fast={fast}
           onAction={addAction}
+          onUndo={removeStep}
           onRun={run}
           onFastForward={fastForward}
         />

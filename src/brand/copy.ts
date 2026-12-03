@@ -46,6 +46,7 @@ export const MICROCOPY = {
   runButton: 'Run',
   rewindButton: 'Rewind',
   hideButton: 'Hide',
+  undoButton: 'Undo',
   howToPlayButton: 'How to play',
   practiceOlderParks: 'Practice older parks',
   tryForFewerSteps: 'Try for fewer steps',

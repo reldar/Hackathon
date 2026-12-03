@@ -7,6 +7,7 @@ import {
   Calendar as LucideCalendar,
   Check as LucideCheck,
   Copy as LucideCopy,
+  Delete as LucideDelete,
   FastForward as LucideFastForward,
   Flag as LucideFlag,
   Info as LucideInfo,
@@ -311,5 +312,6 @@ export const Volume2 = wrapLucideIcon(LucideVolume2, "Volume2");
 export const VolumeX = wrapLucideIcon(LucideVolumeX, "VolumeX");
 export const Info = wrapLucideIcon(LucideInfo, "Info");
 export const Copy = wrapLucideIcon(LucideCopy, "Copy");
+export const Delete = wrapLucideIcon(LucideDelete, "Delete");
 export const Check = wrapLucideIcon(LucideCheck, "Check");
 export const Flag = wrapLucideIcon(LucideFlag, "Flag");

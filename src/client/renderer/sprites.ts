@@ -422,7 +422,9 @@ export function drawTwigTile(
 }
 
 /**
- * 5. Start tile: dashed `ranger-500` ring + small flag icon (N7).
+ * 5. Start tile: crisp white outer halo with hard drop shadow, soft sky-blue
+ * interior tint (separating the Ranger's warm face/shirt from the base ring),
+ * warm `amber-400` dashed ring, and small start flag (N7).
  */
 export function drawStartTile(
   ctx: CanvasRenderingContext2D,
@@ -436,20 +438,40 @@ export function drawStartTile(
 
   ctx.save();
 
-  // Dashed ranger-500 ring
+  // Hard unblurred sticker shadow beneath the start pad
   ctx.beginPath();
-  ctx.arc(cx, cy, 17 * s, 0, Math.PI * 2);
-  ctx.strokeStyle = color.ranger500;
-  ctx.lineWidth = 2.2 * s;
+  ctx.arc(cx, cy + 2.2 * s, 19.2 * s, 0, Math.PI * 2);
+  ctx.fillStyle = stickerShadowColor();
+  ctx.fill();
+
+  // Crisp white circular outer halo with dark canopy outline
+  ctx.beginPath();
+  ctx.arc(cx, cy, 19 * s, 0, Math.PI * 2);
+  ctx.fillStyle = color.white;
+  ctx.fill();
+  applyStickerStroke(ctx, tile, false, color.canopy900, 0.95);
+  ctx.stroke();
+
+  // Soft pale sky-blue inner tint so the Ranger's warm face & cream shirt pop cleanly
+  ctx.beginPath();
+  ctx.arc(cx, cy, 15.2 * s, 0, Math.PI * 2);
+  ctx.fillStyle = hexToRgba(color.pack500, 0.16);
+  ctx.fill();
+
+  // Warm golden-amber dashed ring framing the inner disk
+  ctx.beginPath();
+  ctx.arc(cx, cy, 15.2 * s, 0, Math.PI * 2);
+  ctx.strokeStyle = color.amber400;
+  ctx.lineWidth = 2.6 * s;
   ctx.lineCap = 'round';
-  ctx.setLineDash([5 * s, 3.5 * s]);
+  ctx.setLineDash([5.5 * s, 3.2 * s]);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Small flag icon in bottom-left / center-right so it reads even with ranger standing on start
+  // Small start pennant flag (visible once the ranger steps off start)
   const poleX = cx - 4 * s;
-  const poleTopY = cy - 9 * s;
-  const poleBotY = cy + 9 * s;
+  const poleTopY = cy - 8.5 * s;
+  const poleBotY = cy + 8.5 * s;
 
   // Pole
   ctx.beginPath();
@@ -458,13 +480,13 @@ export function drawStartTile(
   applyStickerStroke(ctx, tile, false, color.canopy900, 0.9);
   ctx.stroke();
 
-  // Rounded pennant
+  // Rounded warm amber pennant
   ctx.beginPath();
   ctx.moveTo(poleX, poleTopY);
-  ctx.quadraticCurveTo(poleX + 10 * s, poleTopY + 1 * s, poleX + 13 * s, poleTopY + 4.5 * s);
-  ctx.quadraticCurveTo(poleX + 9 * s, poleTopY + 8.5 * s, poleX, poleTopY + 9 * s);
+  ctx.quadraticCurveTo(poleX + 9.5 * s, poleTopY + 1 * s, poleX + 12.5 * s, poleTopY + 4.2 * s);
+  ctx.quadraticCurveTo(poleX + 8.5 * s, poleTopY + 8 * s, poleX, poleTopY + 8.5 * s);
   ctx.closePath();
-  ctx.fillStyle = color.ranger500;
+  ctx.fillStyle = color.amber400;
   ctx.fill();
   applyStickerStroke(ctx, tile, false, color.canopy900, 0.8);
   ctx.stroke();
@@ -789,9 +811,9 @@ export function drawRangerHat(
   ctx.translate(cx, cy);
   ctx.rotate(angleRad);
 
-  // Directional brim (protrudes clearly toward facing direction)
+  // Trim directional brim (sits cleanly above the eyes so the Ranger's face reads clearly)
   ctx.beginPath();
-  ctx.ellipse(dx * 3.5 * s, dy * 2.8 * s + 1.5 * s, 14.5 * s, 10.5 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(dx * 2.4 * s, dy * 1.4 * s + 1.2 * s, 14.0 * s, 6.2 * s, 0, 0, Math.PI * 2);
   ctx.fillStyle = color.ranger500;
   ctx.fill();
   applyStickerStroke(ctx, tile, dashed);
@@ -799,27 +821,27 @@ export function drawRangerHat(
 
   // Hat crown
   ctx.beginPath();
-  ctx.ellipse(0, -1.5 * s, 10.2 * s, 8.2 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, -2.4 * s, 9.6 * s, 6.6 * s, 0, 0, Math.PI * 2);
   ctx.fillStyle = color.ranger500;
   ctx.fill();
 
   // Top-left 25% white crescent highlight
   ctx.beginPath();
-  ctx.ellipse(-3.2 * s, -4.4 * s, 4.4 * s, 2.2 * s, -0.35, 0, Math.PI * 2);
+  ctx.ellipse(-3.0 * s, -5.0 * s, 4.0 * s, 1.9 * s, -0.35, 0, Math.PI * 2);
   ctx.fillStyle = stickerHighlightColor();
   ctx.fill();
 
-  // Hat band (sand-200)
+  // Warm gold hat band (amber-400) curved along crown base
   ctx.beginPath();
-  ctx.arc(0, 0.2 * s, 9.6 * s, 0.2, Math.PI - 0.2);
-  ctx.strokeStyle = color.sand200;
-  ctx.lineWidth = 2.0 * s;
+  ctx.ellipse(0, -0.5 * s, 9.1 * s, 3.8 * s, 0, 0.12, Math.PI - 0.12);
+  ctx.strokeStyle = color.amber400;
+  ctx.lineWidth = 2.4 * s;
   ctx.lineCap = 'round';
   ctx.stroke();
 
   // Crown outline
   ctx.beginPath();
-  ctx.ellipse(0, -1.5 * s, 10.2 * s, 8.2 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, -2.4 * s, 9.6 * s, 6.6 * s, 0, 0, Math.PI * 2);
   applyStickerStroke(ctx, tile, dashed, color.canopy900, 0.9);
   ctx.stroke();
 
@@ -879,32 +901,31 @@ export function drawPlayer(
   const bodyY = cy - totalLift;
 
   if (state === 'hidden') {
-    // Squat low inside fern: compact shirt/face peeking + bucket hat + closed-eye badge
+    // Squat low inside fern: warm face + peeking eyes clearly visible under hat brim
     const squatY = bodyY + 4.5 * s;
 
-    // Tiny face peek under hat brim
     ctx.beginPath();
-    ctx.arc(cx, squatY + 2 * s, 9 * s, 0, Math.PI * 2);
-    ctx.fillStyle = color.sand50;
+    ctx.arc(cx, squatY + 1.8 * s, 8.4 * s, 0, Math.PI * 2);
+    ctx.fillStyle = color.sand200;
     ctx.fill();
     applyStickerStroke(ctx, tile, ghost);
     ctx.stroke();
 
-    // Big peeking round upright eyes
-    const eyeShiftX = dx * 2.2 * s;
-    const eyeY = squatY + 3.5 * s;
-    for (const ex of [-3.4 * s, 3.4 * s]) {
+    // Crisp dot eyes peeking directly below the front hat brim
+    const eyeShiftX = dx * 2.0 * s;
+    const eyeY = squatY + 3.4 * s;
+    for (const ex of [-3.1 * s, 3.1 * s]) {
       ctx.beginPath();
-      ctx.arc(cx + ex + eyeShiftX, eyeY, 2.3 * s, 0, Math.PI * 2);
-      ctx.fillStyle = color.white;
+      ctx.arc(cx + ex + eyeShiftX, eyeY, 2.0 * s, 0, Math.PI * 2);
+      ctx.fillStyle = color.canopy900;
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(cx + ex + eyeShiftX + dx * 0.7 * s, eyeY, 1.3 * s, 0, Math.PI * 2);
-      ctx.fillStyle = color.canopy900;
+      ctx.arc(cx + ex + eyeShiftX - 0.6 * s, eyeY - 0.6 * s, 0.7 * s, 0, Math.PI * 2);
+      ctx.fillStyle = color.white;
       ctx.fill();
     }
 
-    drawRangerHat(ctx, cx, squatY - 5 * s, tile, facing, { dashed: ghost });
+    drawRangerHat(ctx, cx, squatY - 5.5 * s, tile, facing, { dashed: ghost });
 
     // Drawn closed-eye SVG-style badge at top-right of tile (BG §8.1, N7)
     if (!ghost) {
@@ -918,7 +939,7 @@ export function drawPlayer(
   // Optional backpack peeking behind ranger when carrying
   if (carrying) {
     const packOffsetX = facing === 'R' ? -10 * s : facing === 'L' ? 10 * s : 0;
-    const packOffsetY = facing === 'U' ? 7 * s : 3 * s;
+    const packOffsetY = facing === 'U' ? 7 * s : 4 * s;
     roundedRectPath(
       ctx,
       cx + packOffsetX - 6.5 * s,
@@ -933,113 +954,125 @@ export function drawPlayer(
     ctx.stroke();
   }
 
-  // Little feet (2-frame stride offset when walking)
+  // Little boots (2-frame stride offset when walking)
   const footSwing = state === 'walk' ? (walkFrame === 0 ? 1.8 * s : -1.8 * s) : 0;
   ctx.fillStyle = color.canopy900;
   ctx.beginPath();
-  ctx.ellipse(cx - 4.5 * s, bodyY + 12.5 * s + footSwing * 0.4, 3.2 * s, 2.2 * s, 0, 0, Math.PI * 2);
-  ctx.ellipse(cx + 4.5 * s, bodyY + 12.5 * s - footSwing * 0.4, 3.2 * s, 2.2 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx - 4.2 * s, bodyY + 12.6 * s + footSwing * 0.4, 3.1 * s, 2.2 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 4.2 * s, bodyY + 12.6 * s - footSwing * 0.4, 3.1 * s, 2.2 * s, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Escaped waving arm
   if (state === 'escaped') {
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(cx + 9 * s, bodyY + 2 * s);
-    ctx.lineTo(cx + 15 * s, bodyY - 7 * s);
+    ctx.moveTo(cx + 8.5 * s, bodyY + 4 * s);
+    ctx.lineTo(cx + 14.5 * s, bodyY - 5 * s);
     ctx.strokeStyle = color.canopy900;
     ctx.lineWidth = 5.2 * s;
     ctx.lineCap = 'round';
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.moveTo(cx + 9 * s, bodyY + 2 * s);
-    ctx.lineTo(cx + 15 * s, bodyY - 7 * s);
+    ctx.moveTo(cx + 8.5 * s, bodyY + 4 * s);
+    ctx.lineTo(cx + 14.5 * s, bodyY - 5 * s);
     ctx.strokeStyle = color.sand50;
     ctx.lineWidth = 2.6 * s;
     ctx.stroke();
     ctx.restore();
   }
 
-  // Round friendly body / `sand-50` shirt
-  roundedRectPath(ctx, cx - 10.5 * s, bodyY - 3 * s, 21 * s, 15.5 * s, 7.5 * s);
+  // Compact ranger shirt / shoulders (`sand-50`) cleanly below the head
+  roundedRectPath(ctx, cx - 9.5 * s, bodyY + 2.2 * s, 19 * s, 10.2 * s, 5 * s);
   ctx.fillStyle = color.sand50;
   ctx.fill();
 
-  // Top-left 25% white highlight on shirt
+  // Crisp ranger-500 neckerchief V below the chin so the shirt reads unmistakably as clothing
   ctx.beginPath();
-  ctx.ellipse(cx - 4.5 * s, bodyY + 1 * s, 3.6 * s, 2.2 * s, -0.3, 0, Math.PI * 2);
-  ctx.fillStyle = stickerHighlightColor();
+  ctx.moveTo(cx - 3.8 * s, bodyY + 5.2 * s);
+  ctx.lineTo(cx + 3.8 * s, bodyY + 5.2 * s);
+  ctx.lineTo(cx, bodyY + 9.2 * s);
+  ctx.closePath();
+  ctx.fillStyle = color.ranger500;
   ctx.fill();
 
   // Blue backpack strap across shirt when carrying
   if (carrying) {
     ctx.beginPath();
-    ctx.moveTo(cx - 7.5 * s, bodyY - 1.5 * s);
-    ctx.lineTo(cx + 6.5 * s, bodyY + 10.5 * s);
+    ctx.moveTo(cx - 6.8 * s, bodyY + 3 * s);
+    ctx.lineTo(cx + 6.2 * s, bodyY + 11.4 * s);
     ctx.strokeStyle = color.pack500;
-    ctx.lineWidth = 3.2 * s;
+    ctx.lineWidth = 3.0 * s;
     ctx.lineCap = 'round';
     ctx.stroke();
 
     // Tiny amber buckle accent on strap
     ctx.beginPath();
-    ctx.arc(cx - 0.5 * s, bodyY + 4.5 * s, 1.5 * s, 0, Math.PI * 2);
+    ctx.arc(cx - 0.3 * s, bodyY + 7.2 * s, 1.4 * s, 0, Math.PI * 2);
     ctx.fillStyle = color.amber400;
     ctx.fill();
   }
 
-  roundedRectPath(ctx, cx - 10.5 * s, bodyY - 3 * s, 21 * s, 15.5 * s, 7.5 * s);
+  roundedRectPath(ctx, cx - 9.5 * s, bodyY + 2.2 * s, 19 * s, 10.2 * s, 5 * s);
   applyStickerStroke(ctx, tile, ghost);
   ctx.stroke();
 
-  // Head circle under hat
+  // Warm biscuit-toned character face (`sand-200`) distinct from the shirt and token background
   ctx.beginPath();
-  ctx.arc(cx, bodyY - 4 * s, 9.2 * s, 0, Math.PI * 2);
-  ctx.fillStyle = color.sand50;
+  ctx.arc(cx, bodyY - 2.0 * s, 8.2 * s, 0, Math.PI * 2);
+  ctx.fillStyle = color.sand200;
   ctx.fill();
   applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.9);
   ctx.stroke();
 
-  // Upright eyes (drawn clearly unless facing straight up & not caught)
-  const eyeShiftX = dx * 2.4 * s;
-  const eyeY = bodyY - 1.5 * s + (dy > 0 ? 1.0 * s : 0);
+  // Character eyes & subtle cheeks peeking clearly beneath the front hat brim
+  const eyeShiftX = dx * 1.2 * s;
+  const eyeY = bodyY + 0.4 * s + (dy > 0 ? 0.8 * s : 0);
 
   if (state === 'caught') {
     // Caught `× ×` eyes + surprised O mouth
     ctx.strokeStyle = color.canopy900;
     ctx.lineWidth = 1.8 * s;
     ctx.lineCap = 'round';
-    for (const ex of [-3.5 * s, 3.5 * s]) {
+    for (const ex of [-3.2 * s, 3.2 * s]) {
       const x0 = cx + ex;
       ctx.beginPath();
-      ctx.moveTo(x0 - 1.8 * s, eyeY - 1.8 * s);
-      ctx.lineTo(x0 + 1.8 * s, eyeY + 1.8 * s);
-      ctx.moveTo(x0 + 1.8 * s, eyeY - 1.8 * s);
-      ctx.lineTo(x0 - 1.8 * s, eyeY + 1.8 * s);
+      ctx.moveTo(x0 - 1.7 * s, eyeY - 1.7 * s);
+      ctx.lineTo(x0 + 1.7 * s, eyeY + 1.7 * s);
+      ctx.moveTo(x0 + 1.7 * s, eyeY - 1.7 * s);
+      ctx.lineTo(x0 - 1.7 * s, eyeY + 1.7 * s);
       ctx.stroke();
     }
     ctx.beginPath();
-    ctx.arc(cx, eyeY + 4.2 * s, 1.8 * s, 0, Math.PI * 2);
+    ctx.arc(cx, eyeY + 3.6 * s, 1.6 * s, 0, Math.PI * 2);
     ctx.fillStyle = color.canopy900;
     ctx.fill();
   } else if (facing !== 'U' || state === 'escaped') {
-    for (const ex of [-3.5 * s, 3.5 * s]) {
+    // Subtle warm cheek blush dots tucked cleanly inside the face edge
+    ctx.fillStyle = hexToRgba(color.rex500, 0.28);
+    for (const chx of [-4.2 * s, 4.2 * s]) {
       ctx.beginPath();
-      ctx.arc(cx + ex + eyeShiftX, eyeY, 2.5 * s, 0, Math.PI * 2);
-      ctx.fillStyle = color.white;
+      ctx.arc(cx + chx + eyeShiftX * 0.5, eyeY + 2.1 * s, 1.35 * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Crisp solid dark eyes with white catchlights — legible even at 40 px tile size
+    for (const ex of [-2.9 * s, 2.9 * s]) {
+      ctx.beginPath();
+      ctx.arc(cx + ex + eyeShiftX, eyeY, 2.0 * s, 0, Math.PI * 2);
+      ctx.fillStyle = color.canopy900;
       ctx.fill();
 
       ctx.beginPath();
-      ctx.arc(cx + ex + eyeShiftX + dx * 0.8 * s, eyeY + dy * 0.4 * s, 1.45 * s, 0, Math.PI * 2);
-      ctx.fillStyle = color.canopy900;
+      ctx.arc(cx + ex + eyeShiftX - 0.55 * s, eyeY - 0.6 * s, 0.7 * s, 0, Math.PI * 2);
+      ctx.fillStyle = color.white;
       ctx.fill();
     }
   }
 
-  // Bucket hat (when caught, hat flies off via hatArc effect; if no separate hatArc, it's off-head)
+  // Bucket hat sits clearly above the eyes (flies off via hatArc when caught)
   if (state !== 'caught') {
-    drawRangerHat(ctx, cx, bodyY - 9 * s, tile, facing, { dashed: ghost });
+    drawRangerHat(ctx, cx, bodyY - 10.4 * s, tile, facing, { dashed: ghost });
   }
 
   ctx.restore();
@@ -1099,49 +1132,9 @@ export function drawAlertBadge(
 }
 
 /**
- * Draws a crisp directional chevron in front of a dinosaur's snout (BG §8.2, N7).
- */
-function drawFacingChevron(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  tile: number,
-  facing: Direction,
-  distanceBasePx: number,
-  accentColor: string,
-): void {
-  const s = tile / board.artBase;
-  const { dx, dy } = directionVector(facing);
-  const angle = Math.atan2(dy, dx);
-  const px = cx + dx * distanceBasePx * s;
-  const py = cy + dy * distanceBasePx * s;
-
-  ctx.save();
-  ctx.translate(px, py);
-  ctx.rotate(angle);
-
-  ctx.beginPath();
-  ctx.moveTo(-2.8 * s, -4.2 * s);
-  ctx.lineTo(3.2 * s, 0);
-  ctx.lineTo(-2.8 * s, 4.2 * s);
-
-  // Subtle light backing halo so chevron reads cleanly on any tile or cone
-  ctx.strokeStyle = color.sand50;
-  ctx.lineWidth = 4.2 * s;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.stroke();
-
-  ctx.strokeStyle = accentColor;
-  ctx.lineWidth = 2.2 * s;
-  ctx.stroke();
-  ctx.restore();
-}
-
-/**
  * Draws Big Rex (T-Rex) centered on `(cx, cy)` (BG §8.2).
  * Heavy rounded `rex-500` body, `sand-50` belly patch, tiny arms, sleepy-grumpy
- * upright brows, clear snout direction + directional chevron in front of snout.
+ * upright brows, and unmistakable snout facing direction.
  */
 export function drawTrex(
   ctx: CanvasRenderingContext2D,
@@ -1174,17 +1167,16 @@ export function drawTrex(
   if (hollowOutline) {
     // 40% hollow silhouette on next patrol tile (BG §9.4)
     ctx.beginPath();
-    ctx.ellipse(cx, cy, 15.5 * s, 14 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, 17.5 * s, 15.5 * s, 0, 0, Math.PI * 2);
     applyStickerStroke(ctx, tile, true, color.rex500, 1.0);
     ctx.stroke();
-    drawFacingChevron(ctx, cx, cy, tile, facing, 17, color.rex500);
     ctx.restore();
     return;
   }
 
-  // Ground sticker shadow
+  // Ground sticker shadow (sized to anchor the larger main hazard)
   ctx.beginPath();
-  ctx.ellipse(cx, cy + 16 * s, 16.5 * s, 6.2 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy + 17.8 * s, 18.8 * s, 6.2 * s, 0, 0, Math.PI * 2);
   ctx.fillStyle = stickerShadowColor();
   ctx.fill();
 
@@ -1193,150 +1185,171 @@ export function drawTrex(
 
   const isHorizontal = facing === 'L' || facing === 'R';
   const flipX = facing === 'L' ? -1 : 1;
-  const stompOffset = state === 'patrol' ? (walkFrame === 0 ? 1.2 * s : -1.2 * s) : 0;
+  const stompOffset = state === 'patrol' ? (walkFrame === 0 ? 1.4 * s : -1.4 * s) : 0;
 
   if (isHorizontal) {
     // --- Side 3/4 view (L / R) — mirror body X, keep eyes/brows upright ---
     ctx.save();
     ctx.scale(flipX, 1);
 
-    // Chunky tail behind body
+    // Longer, tapering T-Rex tail extending clearly behind the torso to balance the big head
     ctx.beginPath();
-    ctx.moveTo(-8 * s, 5 * s);
-    ctx.quadraticCurveTo(-20 * s, 6 * s, -20 * s, -1 * s);
-    ctx.quadraticCurveTo(-15 * s, 1 * s, -8 * s, -1 * s);
+    ctx.moveTo(-6.5 * s, 10.2 * s);
+    ctx.quadraticCurveTo(-17.8 * s, 10.6 * s, -23.0 * s, 0.2 * s);
+    ctx.quadraticCurveTo(-16.5 * s, 2.2 * s, -7.2 * s, -1.6 * s);
     ctx.closePath();
     ctx.fillStyle = color.rex500;
     ctx.fill();
     applyStickerStroke(ctx, tile, ghost);
     ctx.stroke();
 
-    // Heavy stomp feet
-    roundedRectPath(ctx, -9 * s, 9 * s + stompOffset * 0.5, 6.5 * s, 6.5 * s, 3 * s);
+    // Heavy stomp feet (scaled up for boss presence)
+    roundedRectPath(ctx, -9.2 * s, 10.2 * s + stompOffset * 0.5, 7.6 * s, 7.6 * s, 3.4 * s);
     ctx.fillStyle = color.rex500;
     ctx.fill();
-    applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.9);
+    applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.95);
     ctx.stroke();
 
-    roundedRectPath(ctx, 1.5 * s, 9 * s - stompOffset * 0.5, 6.5 * s, 6.5 * s, 3 * s);
+    roundedRectPath(ctx, 2.2 * s, 10.2 * s - stompOffset * 0.5, 7.6 * s, 7.6 * s, 3.4 * s);
     ctx.fillStyle = color.rex500;
     ctx.fill();
-    applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.9);
+    applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.95);
     ctx.stroke();
 
-    // Heavy rounded body
+    // Heavy rounded body (~17% larger to hold the tile with stronger presence)
     ctx.beginPath();
-    ctx.ellipse(-2 * s, 4 * s, 12.5 * s, 11 * s, -0.1, 0, Math.PI * 2);
+    ctx.ellipse(-0.5 * s, 4.6 * s, 14.0 * s, 12.2 * s, -0.1, 0, Math.PI * 2);
     ctx.fillStyle = color.rex500;
     ctx.fill();
 
-    // Sand-50 belly patch
+    // Sand-50 belly patch clipped smoothly on the front flank
+    ctx.save();
     ctx.beginPath();
-    ctx.ellipse(2.5 * s, 7 * s, 6.5 * s, 5.5 * s, 0.15, 0, Math.PI * 2);
+    ctx.ellipse(-0.5 * s, 4.6 * s, 14.0 * s, 12.2 * s, -0.1, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.beginPath();
+    ctx.ellipse(5.2 * s, 7.8 * s, 8.2 * s, 6.8 * s, 0.14, 0, Math.PI * 2);
     ctx.fillStyle = color.sand50;
     ctx.fill();
+    ctx.restore();
 
     ctx.beginPath();
-    ctx.ellipse(-2 * s, 4 * s, 12.5 * s, 11 * s, -0.1, 0, Math.PI * 2);
+    ctx.ellipse(-0.5 * s, 4.6 * s, 14.0 * s, 12.2 * s, -0.1, 0, Math.PI * 2);
     applyStickerStroke(ctx, tile, ghost);
     ctx.stroke();
 
-    // Comically tiny arm
+    // Clearly defined filled foreground T-Rex arm with sharp dark outline & tiny two-finger claws
     ctx.beginPath();
-    ctx.moveTo(6 * s, 3.5 * s);
-    ctx.lineTo(11 * s, 6.2 * s);
-    applyStickerStroke(ctx, tile, ghost, color.canopy900, 1.1);
+    ctx.moveTo(4.0 * s, 2.6 * s);
+    ctx.quadraticCurveTo(9.2 * s, 2.2 * s, 12.6 * s, 4.4 * s);
+    ctx.lineTo(14.8 * s, 3.9 * s);
+    ctx.lineTo(13.8 * s, 5.7 * s);
+    ctx.lineTo(15.0 * s, 6.9 * s);
+    ctx.lineTo(12.2 * s, 7.5 * s);
+    ctx.quadraticCurveTo(8.2 * s, 7.8 * s, 3.8 * s, 6.2 * s);
+    ctx.closePath();
+    ctx.fillStyle = color.rex500;
+    ctx.fill();
+    applyStickerStroke(ctx, tile, ghost, color.canopy900, 1.0);
     ctx.stroke();
 
-    // Huge rounded head & snout pointing +X
+    // Huge rounded head & snout pointing +X (~17% larger, crisp facial readability on mobile)
     if (state === 'chomp') {
-      // Wide open chomp jaws with rounded nub teeth
-      roundedRectPath(ctx, -6 * s, -17 * s, 23 * s, 11 * s, 5.5 * s);
+      // Wide open chomp jaws with crisp teeth
+      roundedRectPath(ctx, -6.5 * s, -19.2 * s, 26.8 * s, 12.6 * s, 6.2 * s);
       ctx.fillStyle = color.rex500;
       ctx.fill();
       applyStickerStroke(ctx, tile, ghost);
       ctx.stroke();
 
       // Lower jaw swung down
-      roundedRectPath(ctx, -1 * s, -3 * s, 16 * s, 6.5 * s, 3.2 * s);
+      roundedRectPath(ctx, -0.5 * s, -3.2 * s, 18.6 * s, 7.4 * s, 3.6 * s);
       ctx.fillStyle = color.rex500;
       ctx.fill();
       applyStickerStroke(ctx, tile, ghost);
       ctx.stroke();
 
-      // Rounded teeth nubs
-      ctx.fillStyle = color.sand50;
-      for (const tx of [4 * s, 9 * s, 13.5 * s]) {
+      // Bold white teeth nubs
+      ctx.fillStyle = color.white;
+      for (const tx of [5.0 * s, 10.6 * s, 16.0 * s]) {
         ctx.beginPath();
-        ctx.arc(tx, -6 * s, 2.0 * s, 0, Math.PI);
+        ctx.arc(tx, -6.6 * s, 2.3 * s, 0, Math.PI);
         ctx.fill();
+        applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.55);
+        ctx.stroke();
       }
     } else {
-      roundedRectPath(ctx, -6 * s, -16 * s, 23 * s, 14 * s, 6.5 * s);
+      roundedRectPath(ctx, -6.5 * s, -18.4 * s, 26.8 * s, 16.0 * s, 7.4 * s);
       ctx.fillStyle = color.rex500;
       ctx.fill();
 
       // Top-left 25% white highlight on snout/head
       ctx.beginPath();
-      ctx.ellipse(2 * s, -12 * s, 7.5 * s, 2.8 * s, -0.12, 0, Math.PI * 2);
+      ctx.ellipse(2.8 * s, -13.8 * s, 8.6 * s, 3.2 * s, -0.12, 0, Math.PI * 2);
       ctx.fillStyle = stickerHighlightColor();
       ctx.fill();
 
-      roundedRectPath(ctx, -6 * s, -16 * s, 23 * s, 14 * s, 6.5 * s);
+      roundedRectPath(ctx, -6.5 * s, -18.4 * s, 26.8 * s, 16.0 * s, 7.4 * s);
       applyStickerStroke(ctx, tile, ghost);
       ctx.stroke();
 
-      // Rounded smile + two tiny rounded teeth nubs
+      // Crisp smile line + two bold white outlined teeth nubs
       ctx.beginPath();
-      ctx.moveTo(5 * s, -5.2 * s);
-      ctx.lineTo(15.5 * s, -5.2 * s);
-      applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.75);
+      ctx.moveTo(6.2 * s, -6.0 * s);
+      ctx.lineTo(18.6 * s, -6.0 * s);
+      applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.85);
       ctx.stroke();
 
-      ctx.fillStyle = color.sand50;
-      ctx.beginPath();
-      ctx.arc(8.5 * s, -4.5 * s, 1.7 * s, 0, Math.PI);
-      ctx.arc(12.8 * s, -4.5 * s, 1.7 * s, 0, Math.PI);
-      ctx.fill();
+      ctx.fillStyle = color.white;
+      for (const tx of [10.4 * s, 15.2 * s]) {
+        ctx.beginPath();
+        ctx.arc(tx, -5.6 * s, 2.0 * s, 0, Math.PI);
+        ctx.closePath();
+        ctx.fill();
+        applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.55);
+        ctx.stroke();
+      }
     }
 
     // Nostril dot on snout
     ctx.beginPath();
-    ctx.arc(12.5 * s, -11.5 * s, 1.3 * s, 0, Math.PI * 2);
+    ctx.arc(15.2 * s, -13.2 * s, 1.5 * s, 0, Math.PI * 2);
     ctx.fillStyle = color.canopy900;
     ctx.fill();
 
     ctx.restore();
 
     // Upright sleepy-grumpy eye & brow (drawn in un-flipped coordinates so never upside down)
-    const eyeX = flipX * 3.5 * s;
-    const eyeY = -10.5 * s;
+    const eyeX = flipX * 4.5 * s;
+    const eyeY = -12.0 * s;
     ctx.beginPath();
-    ctx.arc(eyeX, eyeY, 3.1 * s, 0, Math.PI * 2);
+    ctx.arc(eyeX, eyeY, 3.6 * s, 0, Math.PI * 2);
     ctx.fillStyle = color.white;
     ctx.fill();
+    applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.55);
+    ctx.stroke();
     ctx.beginPath();
-    ctx.arc(eyeX + flipX * 0.9 * s, eyeY, 1.7 * s, 0, Math.PI * 2);
+    ctx.arc(eyeX + flipX * 1.1 * s, eyeY, 1.95 * s, 0, Math.PI * 2);
     ctx.fillStyle = color.canopy900;
     ctx.fill();
 
     // Sleepy-grumpy angled eyebrow
     ctx.beginPath();
-    ctx.moveTo(eyeX - flipX * 3.8 * s, eyeY - 3.6 * s);
-    ctx.lineTo(eyeX + flipX * 3.4 * s, eyeY - 2.2 * s);
+    ctx.moveTo(eyeX - flipX * 4.3 * s, eyeY - 4.1 * s);
+    ctx.lineTo(eyeX + flipX * 3.9 * s, eyeY - 2.4 * s);
     ctx.strokeStyle = color.canopy900;
-    ctx.lineWidth = 2.0 * s;
+    ctx.lineWidth = 2.3 * s;
     ctx.lineCap = 'round';
     ctx.stroke();
   } else {
-    // --- Vertical 3/4 view (U / D) — upright eyes, clear snout pointing U or D ---
+    // --- Vertical 3/4 view (U / D) — scaled up ~16% with longer tail & outlined tiny side arms ---
     const facingDown = facing === 'D';
     const snoutDir = facingDown ? 1 : -1;
 
-    // Tail protruding opposite snout
+    // Longer tapering tail protruding opposite snout
     ctx.beginPath();
-    ctx.moveTo(-4 * s, -snoutDir * 8 * s);
-    ctx.quadraticCurveTo(0, -snoutDir * 21 * s, 4 * s, -snoutDir * 8 * s);
+    ctx.moveTo(-4.8 * s, -snoutDir * 8.5 * s);
+    ctx.quadraticCurveTo(0, -snoutDir * 23.2 * s, 4.8 * s, -snoutDir * 8.5 * s);
     ctx.closePath();
     ctx.fillStyle = color.rex500;
     ctx.fill();
@@ -1345,106 +1358,112 @@ export function drawTrex(
 
     // Heavy round body
     ctx.beginPath();
-    ctx.ellipse(0, -snoutDir * 1 * s, 14.5 * s, 12.5 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -snoutDir * 1 * s, 16.0 * s, 13.8 * s, 0, 0, Math.PI * 2);
     ctx.fillStyle = color.rex500;
     ctx.fill();
 
     if (facingDown) {
       // Sand-50 belly patch visible from front
       ctx.beginPath();
-      ctx.ellipse(0, 6 * s, 7 * s, 5.5 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 6.8 * s, 8.2 * s, 6.4 * s, 0, 0, Math.PI * 2);
       ctx.fillStyle = color.sand50;
       ctx.fill();
     }
 
     ctx.beginPath();
-    ctx.ellipse(0, -snoutDir * 1 * s, 14.5 * s, 12.5 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -snoutDir * 1 * s, 16.0 * s, 13.8 * s, 0, 0, Math.PI * 2);
     applyStickerStroke(ctx, tile, ghost);
     ctx.stroke();
 
-    // Comically tiny side arms
+    // Defined filled tiny side arms with crisp dark outlines
     for (const side of [-1, 1]) {
       ctx.beginPath();
-      ctx.moveTo(side * 12.5 * s, snoutDir * 2 * s);
-      ctx.lineTo(side * 16.5 * s, snoutDir * 5 * s);
-      applyStickerStroke(ctx, tile, ghost, color.canopy900, 1.1);
+      ctx.moveTo(side * 12.2 * s, snoutDir * 1.0 * s);
+      ctx.quadraticCurveTo(side * 17.5 * s, snoutDir * 2.5 * s, side * 18.2 * s, snoutDir * 6.4 * s);
+      ctx.lineTo(side * 15.0 * s, snoutDir * 7.0 * s);
+      ctx.quadraticCurveTo(side * 13.8 * s, snoutDir * 4.5 * s, side * 11.4 * s, snoutDir * 4.2 * s);
+      ctx.closePath();
+      ctx.fillStyle = color.rex500;
+      ctx.fill();
+      applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.95);
       ctx.stroke();
     }
 
     // Large rounded snout/head protruding toward facing direction
-    const headY = facingDown ? -3 * s : -11 * s;
-    const headH = state === 'chomp' ? 17.5 * s : 15 * s;
-    roundedRectPath(ctx, -11.5 * s, headY, 23 * s, headH, 7.5 * s);
+    const headY = facingDown ? -3.8 * s : -12.8 * s;
+    const headH = state === 'chomp' ? 19.6 * s : 17.0 * s;
+    roundedRectPath(ctx, -13.0 * s, headY, 26.0 * s, headH, 8.4 * s);
     ctx.fillStyle = color.rex500;
     ctx.fill();
 
     // Top-left 25% white highlight
     ctx.beginPath();
-    ctx.ellipse(-4 * s, headY + 4.5 * s, 5.5 * s, 2.5 * s, -0.25, 0, Math.PI * 2);
+    ctx.ellipse(-4.5 * s, headY + 5.0 * s, 6.2 * s, 2.8 * s, -0.25, 0, Math.PI * 2);
     ctx.fillStyle = stickerHighlightColor();
     ctx.fill();
 
-    roundedRectPath(ctx, -11.5 * s, headY, 23 * s, headH, 7.5 * s);
+    roundedRectPath(ctx, -13.0 * s, headY, 26.0 * s, headH, 8.4 * s);
     applyStickerStroke(ctx, tile, ghost);
     ctx.stroke();
 
     // Upright eyes + sleepy-grumpy brows
-    const eyeY = facingDown ? headY + 5.5 * s : headY + 9.5 * s;
+    const eyeY = facingDown ? headY + 6.2 * s : headY + 10.6 * s;
     for (const side of [-1, 1]) {
       ctx.beginPath();
-      ctx.arc(side * 5.2 * s, eyeY, 2.8 * s, 0, Math.PI * 2);
+      ctx.arc(side * 5.8 * s, eyeY, 3.2 * s, 0, Math.PI * 2);
       ctx.fillStyle = color.white;
       ctx.fill();
+      applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.55);
+      ctx.stroke();
       ctx.beginPath();
-      ctx.arc(side * 5.2 * s, eyeY + snoutDir * 0.7 * s, 1.5 * s, 0, Math.PI * 2);
+      ctx.arc(side * 5.8 * s, eyeY + snoutDir * 0.8 * s, 1.75 * s, 0, Math.PI * 2);
       ctx.fillStyle = color.canopy900;
       ctx.fill();
 
       // Grumpy brow angled inward
       ctx.beginPath();
-      ctx.moveTo(side * 8.2 * s, eyeY - 3.2 * s);
-      ctx.lineTo(side * 2.2 * s, eyeY - 1.8 * s);
+      ctx.moveTo(side * 9.2 * s, eyeY - 3.6 * s);
+      ctx.lineTo(side * 2.4 * s, eyeY - 2.0 * s);
       ctx.strokeStyle = color.canopy900;
-      ctx.lineWidth = 1.9 * s;
+      ctx.lineWidth = 2.1 * s;
       ctx.lineCap = 'round';
       ctx.stroke();
     }
 
     // Nostrils / chomp mouth on front of snout
-    const tipY = facingDown ? headY + headH - 3.5 * s : headY + 3.5 * s;
+    const tipY = facingDown ? headY + headH - 4.0 * s : headY + 4.0 * s;
     if (facingDown && state === 'chomp') {
-      roundedRectPath(ctx, -6.5 * s, tipY - 3 * s, 13 * s, 5.5 * s, 2.5 * s);
+      roundedRectPath(ctx, -7.2 * s, tipY - 3.4 * s, 14.4 * s, 6.2 * s, 2.8 * s);
       ctx.fillStyle = color.chomp700;
       ctx.fill();
-      ctx.fillStyle = color.sand50;
+      ctx.fillStyle = color.white;
       ctx.beginPath();
-      ctx.arc(-3 * s, tipY - 2.5 * s, 1.6 * s, 0, Math.PI);
-      ctx.arc(3 * s, tipY - 2.5 * s, 1.6 * s, 0, Math.PI);
+      ctx.arc(-3.4 * s, tipY - 2.8 * s, 1.8 * s, 0, Math.PI);
+      ctx.arc(3.4 * s, tipY - 2.8 * s, 1.8 * s, 0, Math.PI);
       ctx.fill();
     } else {
       ctx.fillStyle = color.canopy900;
       ctx.beginPath();
-      ctx.arc(-3 * s, tipY, 1.3 * s, 0, Math.PI * 2);
-      ctx.arc(3 * s, tipY, 1.3 * s, 0, Math.PI * 2);
+      ctx.arc(-3.4 * s, tipY, 1.5 * s, 0, Math.PI * 2);
+      ctx.arc(3.4 * s, tipY, 1.5 * s, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
   ctx.restore();
 
-  // Directional arrow chevron in front of snout (BG §8.2, N7)
-  drawFacingChevron(ctx, cx, cy, tile, facing, 19.5, color.canopy900);
-
-  // Alert `!` badge above head
+  // Separate alert `!` badge cleanly in top-right tile corner
   if (state === 'alert') {
-    drawAlertBadge(ctx, cx + 12 * s, cy - 16 * s, tile);
+    drawAlertBadge(ctx, cx + 15.5 * s, cy - 16.0 * s, tile);
   }
 }
 
 /**
  * Draws Dot (Raptor) centered on `(cx, cy)` (BG §8.3).
- * Slim `raptor-500` body, light `sand-50` belly, long sweeping tail, `amber-400`
- * head crest (flares on alert), curious upright eyes, and pounce leap pose.
+ * Elongated predatory `raptor-500` silhouette scaled to hold the tile: flat brow,
+ * extended toothed snout, swept `amber-400` dorsal stripes, serrated tail,
+ * muscular hind legs with signature sickle claw, clawed forelimb, and corner `!`
+ * alert badge separated cleanly from the head.
  */
 export function drawRaptor(
   ctx: CanvasRenderingContext2D,
@@ -1478,144 +1497,226 @@ export function drawRaptor(
 
   if (hollowOutline) {
     ctx.beginPath();
-    ctx.ellipse(cx, cy, 13.5 * s, 11.5 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, 15.5 * s, 12.5 * s, 0, 0, Math.PI * 2);
     applyStickerStroke(ctx, tile, true, color.raptor500, 1.0);
     ctx.stroke();
-    drawFacingChevron(ctx, cx, cy, tile, facing, 16, color.raptor500);
     ctx.restore();
     return;
   }
 
-  // Hard sticker shadow on ground
+  // Hard sticker shadow on ground (wider to match chunkier raptor silhouette)
   ctx.beginPath();
-  ctx.ellipse(cx, cy + 15 * s, 14.5 * s, 5 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy + 16.0 * s, 16.5 * s, 5.2 * s, 0, 0, Math.PI * 2);
   ctx.fillStyle = stickerShadowColor();
   ctx.fill();
 
-  const pounceLift = isPounce ? -3.5 * s : 0;
+  const pounceLift = isPounce ? -3.2 * s : 0;
   ctx.translate(cx, cy + pounceLift);
   ctx.scale(breathScale * squashX, breathScale * squashY);
 
   const flipX = facing === 'L' ? -1 : 1;
-  const scurry = state === 'patrol' ? (walkFrame === 0 ? 1.8 * s : -1.8 * s) : 0;
-  const verticalTilt = facing === 'U' ? -2 * s : facing === 'D' ? 2 * s : 0;
+  const scurry = state === 'patrol' ? (walkFrame === 0 ? 2.0 * s : -2.0 * s) : 0;
+  const vt = facing === 'U' ? -1.8 * s : facing === 'D' ? 1.8 * s : 0;
 
-  // --- Slim raptor body (mirrored horizontally for L vs R; subtle tilt for U/D) ---
+  // --- Predatory raptor body (mirrored horizontally for L vs R; subtle tilt for U/D) ---
   ctx.save();
   ctx.scale(flipX, 1);
 
-  // Long sweeping balance tail
+  // Far hind leg (tucked behind torso for stride depth)
   ctx.beginPath();
-  ctx.moveTo(-6 * s, 3 * s);
-  ctx.quadraticCurveTo(-18 * s, 1 * s, -21 * s, -7 * s);
-  ctx.quadraticCurveTo(-15 * s, -4 * s, -6 * s, -1.5 * s);
+  ctx.moveTo(-4.0 * s, 5.5 * s);
+  ctx.lineTo(-7.2 * s - scurry * 0.8, 10.5 * s);
+  ctx.lineTo(-4.5 * s - scurry, 14.8 * s);
+  ctx.lineTo(-1.0 * s - scurry, 14.8 * s);
+  ctx.lineTo(-3.2 * s - scurry * 0.8, 10.4 * s);
+  ctx.lineTo(0.2 * s, 6.2 * s);
   ctx.closePath();
-  ctx.fillStyle = color.raptor500;
+  ctx.fillStyle = color.canopy700;
   ctx.fill();
-  applyStickerStroke(ctx, tile, ghost);
+  applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.9);
   ctx.stroke();
 
-  // Quick scurry legs
-  ctx.beginPath();
-  ctx.moveTo(-3 * s, 7 * s);
-  ctx.lineTo(-5 * s + scurry, 13.5 * s);
-  ctx.moveTo(3 * s, 7 * s);
-  ctx.lineTo(5 * s - scurry, 13.5 * s);
-  applyStickerStroke(ctx, tile, ghost, color.canopy900, 1.15);
-  ctx.stroke();
+  // Continuous raptor silhouette: serrated tail -> back -> S-neck -> flat brow -> long snout -> lower jaw -> lean chest
+  const traceRaptorBody = () => {
+    ctx.beginPath();
+    // Pointed rigid balance tail tip
+    ctx.moveTo(-22.2 * s, -5.8 * s);
+    // Upper tail edge with two crisp reptilian dorsal notches
+    ctx.lineTo(-15.2 * s, -3.6 * s);
+    ctx.lineTo(-13.8 * s, -6.2 * s);
+    ctx.lineTo(-11.2 * s, -2.9 * s);
+    ctx.lineTo(-9.6 * s, -5.4 * s);
+    ctx.lineTo(-6.8 * s, -2.2 * s);
+    // Lean arched predatory back into S-curved neck
+    ctx.quadraticCurveTo(-1.5 * s, -3.4 * s + vt * 0.25, 2.8 * s, -2.8 * s + vt * 0.3);
+    ctx.quadraticCurveTo(4.6 * s, -8.5 * s + vt * 0.4, 2.2 * s, -13.6 * s + vt * 0.5);
+    // Flat, sharp predatory brow ridge (no detached floating crest)
+    ctx.lineTo(10.6 * s, -14.2 * s + vt * 0.5);
+    // Elongated, narrow squared-off raptor snout
+    ctx.quadraticCurveTo(15.2 * s, -12.6 * s + vt * 0.55, 21.0 * s, -10.8 * s + vt * 0.6);
+    ctx.quadraticCurveTo(22.2 * s, -9.1 * s + vt * 0.6, 20.7 * s, -7.4 * s + vt * 0.6);
+    // Jaw notch (distinct slightly-parted predatory snarl; wider open bite when pouncing)
+    if (isPounce) {
+      ctx.lineTo(11.6 * s, -6.5 * s + vt * 0.55);
+      ctx.lineTo(18.6 * s, -2.0 * s + vt * 0.6);
+      ctx.quadraticCurveTo(17.8 * s, -0.4 * s + vt * 0.6, 15.8 * s, -0.7 * s + vt * 0.6);
+      ctx.lineTo(9.4 * s, -2.3 * s + vt * 0.5);
+    } else {
+      ctx.lineTo(12.2 * s, -6.4 * s + vt * 0.55);
+      ctx.lineTo(19.0 * s, -4.1 * s + vt * 0.6);
+      ctx.quadraticCurveTo(18.2 * s, -2.4 * s + vt * 0.6, 15.8 * s, -2.6 * s + vt * 0.6);
+      ctx.lineTo(9.6 * s, -3.2 * s + vt * 0.5);
+    }
+    // Lean throat, forward chest, and tapered underside back to tail tip
+    ctx.quadraticCurveTo(7.4 * s, -0.2 * s + vt * 0.4, 7.6 * s, 4.2 * s + vt * 0.3);
+    ctx.quadraticCurveTo(5.2 * s, 9.4 * s + vt * 0.2, -2.5 * s, 9.2 * s + vt * 0.2);
+    ctx.quadraticCurveTo(-11.5 * s, 7.6 * s, -22.2 * s, -5.8 * s);
+    ctx.closePath();
+  };
 
-  // Slim body ellipse
-  ctx.beginPath();
-  ctx.ellipse(-1 * s, 3 * s + verticalTilt * 0.3, 10.5 * s, 7.2 * s, isPounce ? -0.22 : -0.1, 0, Math.PI * 2);
+  // Fill main body
+  traceRaptorBody();
   ctx.fillStyle = color.raptor500;
   ctx.fill();
 
-  // Light belly patch (`sand-50`)
+  // Clipped interior markings: sleek ventral strip, amber raptor tiger-stripes, snout highlight
+  ctx.save();
+  traceRaptorBody();
+  ctx.clip();
+
+  // Sleek narrow ventral cream strip (reptilian underbelly, not a plump bird chest)
   ctx.beginPath();
-  ctx.ellipse(1.5 * s, 5.5 * s + verticalTilt * 0.3, 6 * s, 3.2 * s, 0.1, 0, Math.PI * 2);
+  ctx.moveTo(9.0 * s, -3.0 * s + vt * 0.4);
+  ctx.quadraticCurveTo(6.2 * s, 6.2 * s + vt * 0.25, -4.5 * s, 8.2 * s + vt * 0.2);
+  ctx.lineTo(10.0 * s, 11.0 * s);
+  ctx.lineTo(12.0 * s, -2.0 * s);
+  ctx.closePath();
   ctx.fillStyle = color.sand50;
   ctx.fill();
 
+  // Swept amber-400 dorsal tiger stripes (head nape, back, tail base)
+  ctx.fillStyle = color.amber400;
+  // Nape stripe behind brow
   ctx.beginPath();
-  ctx.ellipse(-1 * s, 3 * s + verticalTilt * 0.3, 10.5 * s, 7.2 * s, isPounce ? -0.22 : -0.1, 0, Math.PI * 2);
-  applyStickerStroke(ctx, tile, ghost);
-  ctx.stroke();
-
-  // Amber-400 crest feathers (flares larger when alerted!)
-  const crestScale = isAlert ? 1.32 : 1.0;
-  ctx.save();
-  ctx.translate(2 * s, -12.5 * s + verticalTilt * 0.4);
-  ctx.scale(crestScale, crestScale);
-  const crestAngles = [-0.65, -0.25, 0.15];
-  for (const angle of crestAngles) {
-    ctx.save();
-    ctx.rotate(angle);
-    roundedRectPath(ctx, -2 * s, -7 * s, 4 * s, 7.5 * s, 2 * s);
-    ctx.fillStyle = color.amber400;
-    ctx.fill();
-    applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.75);
-    ctx.stroke();
-    ctx.restore();
-  }
-  ctx.restore();
-
-  // Sleek raptor neck & snout
-  ctx.beginPath();
-  ctx.moveTo(1 * s, -2 * s + verticalTilt * 0.4);
-  ctx.quadraticCurveTo(3 * s, -14 * s + verticalTilt * 0.4, 15.5 * s, -10 * s + verticalTilt * 0.6);
-  ctx.quadraticCurveTo(18 * s, -6.5 * s + verticalTilt * 0.6, 13.5 * s, -3.5 * s + verticalTilt * 0.6);
-  ctx.quadraticCurveTo(8 * s, -2 * s + verticalTilt * 0.4, 6 * s, 3 * s + verticalTilt * 0.4);
+  ctx.moveTo(1.8 * s, -14.5 * s + vt * 0.5);
+  ctx.lineTo(6.6 * s, -14.5 * s + vt * 0.5);
+  ctx.lineTo(4.0 * s, -9.2 * s + vt * 0.45);
+  ctx.lineTo(1.2 * s, -10.8 * s + vt * 0.45);
   ctx.closePath();
-  ctx.fillStyle = color.raptor500;
   ctx.fill();
 
-  // Top-left 25% white highlight on head
+  // Back stripes
+  for (const bx of [-2.2, -7.0, -12.0]) {
+    ctx.beginPath();
+    ctx.moveTo(bx * s, -6.5 * s);
+    ctx.lineTo((bx + 2.8) * s, -6.5 * s);
+    ctx.lineTo((bx + 0.8) * s, 1.8 * s);
+    ctx.lineTo((bx - 1.4) * s, 1.2 * s);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Top-left 25% Sticker Park highlight along snout bridge
   ctx.beginPath();
-  ctx.ellipse(6.5 * s, -10 * s + verticalTilt * 0.4, 4.5 * s, 2.0 * s, -0.15, 0, Math.PI * 2);
+  ctx.ellipse(13.0 * s, -12.0 * s + vt * 0.55, 5.2 * s, 1.5 * s, 0.14, 0, Math.PI * 2);
   ctx.fillStyle = stickerHighlightColor();
   ctx.fill();
 
+  ctx.restore();
+
+  // Open mouth dark crimson interior (screams predator, never bird)
   ctx.beginPath();
-  ctx.moveTo(1 * s, -2 * s + verticalTilt * 0.4);
-  ctx.quadraticCurveTo(3 * s, -14 * s + verticalTilt * 0.4, 15.5 * s, -10 * s + verticalTilt * 0.6);
-  ctx.quadraticCurveTo(18 * s, -6.5 * s + verticalTilt * 0.6, 13.5 * s, -3.5 * s + verticalTilt * 0.6);
-  ctx.quadraticCurveTo(8 * s, -2 * s + verticalTilt * 0.4, 6 * s, 3 * s + verticalTilt * 0.4);
+  ctx.moveTo(20.4 * s, -7.4 * s + vt * 0.6);
+  ctx.lineTo(12.0 * s, -6.4 * s + vt * 0.55);
+  ctx.lineTo(isPounce ? 18.4 * s : 18.8 * s, (isPounce ? -2.2 : -4.2) * s + vt * 0.6);
   ctx.closePath();
+  ctx.fillStyle = color.chomp700;
+  ctx.fill();
+
+  // Crisp outer sticker stroke over the entire raptor silhouette
+  traceRaptorBody();
   applyStickerStroke(ctx, tile, ghost);
   ctx.stroke();
 
-  // Snout mouth accent (wide on pounce)
-  if (isPounce) {
+  // Two crisp tiny white upper teeth drawn inside the parted jaw after the outline so they flash cleanly
+  ctx.fillStyle = color.white;
+  for (const tx of [15.4, 18.4]) {
     ctx.beginPath();
-    ctx.moveTo(10 * s, -6 * s + verticalTilt * 0.6);
-    ctx.lineTo(17 * s, -4.5 * s + verticalTilt * 0.6);
-    ctx.lineTo(11 * s, -2.5 * s + verticalTilt * 0.6);
+    ctx.moveTo((tx - 1.0) * s, -6.6 * s + vt * 0.58);
+    ctx.lineTo((tx + 1.0) * s, -6.8 * s + vt * 0.58);
+    ctx.lineTo(tx * s, (isPounce ? -4.1 : -4.8) * s + vt * 0.58);
     ctx.closePath();
-    ctx.fillStyle = color.sand50;
     ctx.fill();
   }
 
-  ctx.restore();
-
-  // Big curious upright eye (un-flipped coordinates so pupils stay upright)
-  const eyeX = flipX * 7.5 * s;
-  const eyeY = -8.2 * s + verticalTilt * 0.5;
+  // Tiny clawed raptor forelimb tucked forward under chest
   ctx.beginPath();
-  ctx.arc(eyeX, eyeY, 3.3 * s, 0, Math.PI * 2);
+  ctx.moveTo(6.6 * s, 3.2 * s + vt * 0.3);
+  ctx.lineTo(11.2 * s, 4.6 * s + vt * 0.3);
+  ctx.lineTo(12.6 * s, 7.2 * s + vt * 0.3);
+  ctx.moveTo(11.2 * s, 4.6 * s + vt * 0.3);
+  ctx.lineTo(9.8 * s, 7.2 * s + vt * 0.3);
+  applyStickerStroke(ctx, tile, ghost, color.canopy900, 1.0);
+  ctx.stroke();
+
+  // Muscular near hind leg (filled & outlined) + signature raised white sickle claw
+  ctx.beginPath();
+  ctx.moveTo(-4.8 * s, 2.8 * s);
+  ctx.quadraticCurveTo(1.2 * s, 2.4 * s, 1.5 * s, 7.4 * s);
+  ctx.lineTo(-1.0 * s + scurry * 0.6, 11.2 * s);
+  ctx.lineTo(2.4 * s + scurry, 15.0 * s);
+  ctx.lineTo(-1.6 * s + scurry, 15.0 * s);
+  ctx.lineTo(-4.2 * s + scurry * 0.6, 11.0 * s);
+  ctx.quadraticCurveTo(-6.2 * s, 7.6 * s, -4.8 * s, 2.8 * s);
+  ctx.closePath();
+  ctx.fillStyle = color.raptor500;
+  ctx.fill();
+  applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.95);
+  ctx.stroke();
+
+  // Signature raised curved sickle claw on the front toe
+  ctx.beginPath();
+  ctx.moveTo(1.8 * s + scurry, 13.5 * s);
+  ctx.quadraticCurveTo(6.0 * s + scurry, 10.6 * s, 6.8 * s + scurry, 14.3 * s);
+  ctx.quadraticCurveTo(4.2 * s + scurry, 13.5 * s, 2.2 * s + scurry, 14.9 * s);
+  ctx.closePath();
   ctx.fillStyle = color.white;
   ctx.fill();
+  applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.55);
+  ctx.stroke();
+
+  ctx.restore();
+
+  // Fierce amber reptilian eye + flat angled brow ridge (un-flipped so pupil stays crisp)
+  const eyeX = flipX * 9.8 * s;
+  const eyeY = -10.5 * s + vt * 0.52;
   ctx.beginPath();
-  ctx.arc(eyeX + flipX * 0.9 * s, eyeY, 1.8 * s, 0, Math.PI * 2);
+  ctx.arc(eyeX, eyeY, 2.8 * s, 0, Math.PI * 2);
+  ctx.fillStyle = color.amber400;
+  ctx.fill();
+  applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.65);
+  ctx.stroke();
+
+  // Sharp predatory pupil looking forward
+  ctx.beginPath();
+  ctx.ellipse(eyeX + flipX * 0.85 * s, eyeY, 1.15 * s, 1.75 * s, 0, 0, Math.PI * 2);
   ctx.fillStyle = color.canopy900;
   ctx.fill();
 
+  // Flat aggressive brow line over eye
+  ctx.beginPath();
+  ctx.moveTo(eyeX - flipX * 3.4 * s, eyeY - 2.6 * s);
+  ctx.lineTo(eyeX + flipX * 3.0 * s, eyeY - 1.5 * s);
+  ctx.strokeStyle = color.canopy900;
+  ctx.lineWidth = 2.0 * s;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
   ctx.restore();
 
-  // Subtle facing chevron (helps show travel direction in grayscale)
-  drawFacingChevron(ctx, cx, cy, tile, facing, 18.5, color.canopy900);
-
+  // Separate alert `!` badge cleanly in top-right corner of the tile so the head silhouette stays clean
   if (isAlert) {
-    drawAlertBadge(ctx, cx + 11 * s, cy - 17 * s, tile);
+    drawAlertBadge(ctx, cx + 15.5 * s, cy - 15.5 * s, tile);
   }
 }
 

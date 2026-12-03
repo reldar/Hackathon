@@ -35,21 +35,23 @@ export function ActionGlyph({ action, size = 24 }: { action: Action; size?: numb
 }
 
 const TIMELINE_CSS = `
-  .dd-timeline { display: flex; flex-direction: column; gap: var(--dd-space-2); }
-  .dd-timeline-head { display: flex; justify-content: space-between; align-items: baseline;
+  .dd-timeline { width: 100%; display: flex; flex-direction: column; gap: var(--dd-space-2); }
+  .dd-timeline-head { display: flex; justify-content: space-between; align-items: center;
     font-weight: 800; font-size: var(--dd-text-label); line-height: var(--dd-lh-label); }
   .dd-timeline-head p { margin: 0; }
   .dd-timeline-tools { display: flex; align-items: center; gap: var(--dd-space-2); }
   .dd-timeline-tools .dd-btn-tertiary { padding: 0 var(--dd-space-1); }
   .dd-counter { font-variant-numeric: tabular-nums; }
-  .dd-slots { list-style: none; margin: 0; padding: 0; display: grid;
-    grid-template-columns: repeat(7, 44px); gap: 6px; justify-content: center; }
-  @media (min-width: 600px) { .dd-slots { grid-template-columns: repeat(14, 44px); } }
-  .dd-slots li { position: relative; }
-  .dd-slot { width: 44px; height: 44px; padding: 0; border-radius: var(--dd-radius-slot);
+  .dd-slots { list-style: none; margin: 0; padding: 6px 0 0; display: grid; width: 100%;
+    grid-template-columns: repeat(7, minmax(44px, 1fr)); column-gap: 6px; row-gap: 12px; }
+  .dd-slots li { position: relative; display: flex; }
+  .dd-slot { width: 100%; min-width: 44px; height: 44px; padding: 0; border-radius: var(--dd-radius-slot);
     display: inline-flex; align-items: center; justify-content: center; position: relative;
     font-family: var(--dd-font-ui); font-size: var(--dd-text-caption); font-weight: 800;
-    background-color: transparent; color: var(--dd-ink-60); border: 2px dashed var(--dd-ink-12); }
+    background-color: transparent; color: var(--dd-text-muted);
+    border: 2px dashed color-mix(in srgb, var(--dd-text) 28%, transparent); }
+  .dd-slot-par { border: 2px dashed var(--dd-amber-400); color: var(--dd-text);
+    background-color: color-mix(in srgb, var(--dd-amber-400) 14%, transparent); }
   .dd-slot-filled { background-color: var(--dd-white); color: var(--dd-canopy-900);
     border: 2px solid var(--dd-outline); cursor: pointer; }
   .dd-slot-selected { border: 3px solid var(--dd-pack-500);
@@ -64,13 +66,17 @@ const TIMELINE_CSS = `
     background-color: var(--dd-chomp-700); color: var(--dd-white); border: 1.5px solid var(--dd-outline); }
   .dd-slot-played { background-color: var(--dd-fern-200); }
   .dd-slot:disabled { cursor: default; }
-  .dd-par-flag { position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; border-radius: 9px;
+  .dd-par-flag { position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+    width: 16px; height: 16px; border-radius: 8px;
     display: flex; align-items: center; justify-content: center; pointer-events: none;
     background-color: var(--dd-amber-400); color: var(--dd-canopy-900); border: 1.5px solid var(--dd-outline); }
+  @media (max-height: 720px) {
+    .dd-slots { padding-top: 5px; row-gap: 10px; }
+  }
   @media (prefers-reduced-motion: reduce) { .dd-slot-current { transform: none; } }
 `;
 
-/** 14-slot plan timeline (R11, BG §10.4): 2×7 on phones, 1×14 from 600 px. */
+/** 14-slot plan timeline (R11, BG §10.4): locked 2×7 grid aligned to the board column. */
 export function Timeline({ plan, par, selected, current, caughtAt, disabled, onSelect, picked = null, actions, playedThrough = 0 }: TimelineProps) {
   return (
     <section className="dd-timeline" aria-label={MICROCOPY.planLabel}>
@@ -87,8 +93,10 @@ export function Timeline({ plan, par, selected, current, caughtAt, disabled, onS
       <ol className="dd-slots">
         {Array.from({ length: MAX_STEPS }, (_, i) => {
           const action = plan[i];
+          const isPar = i + 1 === par;
           const cls = [
             'dd-slot',
+            isPar ? 'dd-slot-par' : '',
             action ? 'dd-slot-filled' : '',
             selected === i ? 'dd-slot-selected' : '',
             current === i ? 'dd-slot-current' : '',
@@ -114,8 +122,8 @@ export function Timeline({ plan, par, selected, current, caughtAt, disabled, onS
                 {caughtAt === i && <span className="dd-slot-x"><X size={28} /></span>}
                 {picked?.has(i) && <span className="dd-slot-tick"><Check size={12} aria-hidden="true" /></span>}
               </button>
-              {i + 1 === par && (
-                <span className="dd-par-flag" title={`Par ${par}`}><Flag size={11} aria-label={`Par ${par}`} /></span>
+              {isPar && (
+                <span className="dd-par-flag" title={`Par ${par}`}><Flag size={10} aria-label={`Par ${par}`} /></span>
               )}
             </li>
           );

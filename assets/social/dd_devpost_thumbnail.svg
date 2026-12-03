@@ -15,7 +15,7 @@
     <ellipse cx="988" cy="596" rx="108" ry="34" fill="#10291F" opacity="0.18" transform="translate(0 7)" stroke="none" />
     <ellipse cx="988" cy="596" rx="108" ry="34" fill="#FF7A1A" />
     <ellipse cx="988" cy="596" rx="88" ry="25" stroke="#FFFFFF" stroke-width="4" stroke-dasharray="14 10" fill="none" />
-    <path d="M960 584 V608 M1016 584 V608 M960 596 H1016" stroke="#10291F" stroke-width="6.5" />
+    <path d="M968 582 V610 M1008 582 V610 M968 596 H1008" stroke="#10291F" stroke-width="6.5" />
   </g>
 
   <!-- Backpack resting on the sand trail -->
@@ -28,21 +28,27 @@
     <rect x="35" y="44" width="14" height="12" rx="3" fill="#F2B134" stroke-width="3.5" />
   </g>
 
-  <!-- Big Rex peeking from behind the rocks (left-center) -->
+  <!-- Big Rex peeking from behind the rocks (seamless theropod silhouette, open jaw, brow ridge, tiny arm) -->
   <g stroke="#10291F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M236 594 C228 504 274 446 356 438 C432 430 492 460 500 506 C506 544 478 566 432 570 L418 594 Z" fill="#D9653B" />
-    <!-- Top-left highlight on head -->
-    <path d="M276 472 C304 452 344 446 382 448" stroke="#FFFFFF" stroke-width="7" opacity="0.25" />
-    <!-- Jaw curve -->
-    <path d="M432 570 C464 566 492 550 500 522" fill="none" />
-    <!-- Eye + grumpy brow -->
-    <circle cx="384" cy="494" r="22" fill="#FFFFFF" />
-    <circle cx="392" cy="497" r="9.5" fill="#10291F" stroke="none" />
-    <path d="M350 462 L422 470" stroke-width="8" />
-    <!-- Nostril -->
-    <circle cx="468" cy="490" r="5.5" fill="#10291F" stroke="none" />
-    <!-- Rounded cute teeth nubs -->
-    <path d="M434 568 L442 548 L452 565 L463 544 L474 558" fill="#FFFFFF" stroke-width="4.5" />
+    <!-- 1. Open mouth interior (Chomp 700) tucked cleanly inside upper and lower jaw outlines -->
+    <path d="M358 498 L498 498 C492 520 480 534 454 542 L348 542 Z" fill="#A4161A" stroke="none" />
+    <!-- 2. Rounded white teeth anchored inside the open jaw (3 upper + 1 lower) -->
+    <path d="M396 498 L410 522 L424 498 Z M434 498 L448 522 L462 498 Z M470 498 L482 518 L494 498 Z" fill="#FFFFFF" stroke-width="4.5" />
+    <path d="M424 541 L436 519 L448 541 Z" fill="#FFFFFF" stroke-width="4" />
+    <!-- 3. Seamless single-piece T-Rex silhouette: neck -> brow crown -> nasal dip -> extended snout -> open jaw -> lower jaw -> chest -->
+    <path d="M226 626 C218 534 238 442 288 400 C322 372 368 372 404 404 C438 400 484 404 518 420 C548 434 556 466 540 488 C524 500 486 500 428 500 L368 500 C352 508 348 526 364 538 L446 538 C472 538 488 530 496 526 C504 544 484 564 446 568 C412 572 380 568 356 560 C376 580 388 602 392 634 L226 626 Z" fill="#D9653B" />
+    <!-- 4. Warm Sand 50 throat/chest strip cleanly along front torso -->
+    <path d="M346 564 C368 580 380 602 384 630 L334 630 C330 604 326 584 318 566 Z" fill="#FBF6E9" stroke-width="5" />
+    <!-- 5. Top-left Sticker Park highlight along crown & snout -->
+    <path d="M292 412 C318 394 352 390 384 404 M432 420 C462 420 490 424 512 434" stroke="#FFFFFF" stroke-width="6.5" opacity="0.3" />
+    <!-- 6. Nostril near snout tip -->
+    <ellipse cx="510" cy="448" rx="6.8" ry="4.6" transform="rotate(-18 510 448)" fill="#10291F" stroke="none" />
+    <!-- 7. Alert eye with pupil shifted right-down directly toward the ranger hat & helipad -->
+    <circle cx="366" cy="446" r="24" fill="#FFFFFF" />
+    <circle cx="380" cy="453" r="10.8" fill="#10291F" stroke="none" />
+    <circle cx="375.5" cy="448" r="3.6" fill="#FFFFFF" stroke="none" />
+    <!-- Angled predatory brow ridge overlapping top of eye -->
+    <path d="M324 410 L404 432" stroke-width="9.5" />
   </g>
 
   <!-- Chunky Sticker Park rocks in front of Big Rex -->
@@ -55,34 +61,62 @@
     <path d="M416 642 C432 630 452 626 472 630" stroke="#FBF6E9" stroke-width="6" opacity="0.65" />
   </g>
 
-  <!-- Ranger's bucket hat peeking behind the right fern -->
-  <g stroke="#10291F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M776 692 C776 646 806 622 844 622 C882 622 912 646 912 692 Z" fill="#2E7D57" />
-    <path d="M744 696 C744 680 790 676 844 676 C898 676 944 680 944 696 C944 712 898 716 844 716 C790 716 744 712 744 696 Z" fill="#2E7D57" />
-    <path d="M784 654 H904" stroke="#A8DDB0" stroke-width="8" />
-    <circle cx="812" cy="734" r="7.5" fill="#10291F" stroke="none" />
-    <circle cx="876" cy="734" r="7.5" fill="#10291F" stroke="none" />
+  <!-- Signature tiny T-Rex arm emerging cleanly below chin and resting on the grey rock saddle -->
+  <g stroke="#10291F" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M326 568 C354 576 378 590 398 610 C412 614 418 626 406 634 C398 638 390 634 386 628 C380 638 366 638 362 624 C346 610 328 596 310 588" fill="#D9653B" />
+    <path d="M336 580 C354 588 370 598 384 610" stroke="#FFFFFF" stroke-width="4" opacity="0.28" />
   </g>
 
-  <!-- Foreground fern fans (left and right) -->
-  <g stroke="#10291F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="#4CAF6A">
-    <!-- Right fern fan -->
-    <path d="M844 904 C798 864 752 824 728 758 C782 782 822 830 844 904 Z" />
-    <path d="M844 904 C836 844 836 794 844 744 C862 794 864 846 844 904 Z" />
-    <path d="M844 904 C876 848 916 808 978 784 C954 840 908 880 844 904 Z" />
-    <path d="M844 904 C892 880 948 872 1012 880 C964 904 908 912 844 904 Z" />
-    <path d="M844 904 C796 888 740 880 686 888 C734 912 790 916 844 904 Z" />
+  <!-- Ranger hiding behind the right fern bush, wide-eyed side-eyeing Big Rex on the left -->
+  <g transform="translate(838 692) scale(3.55)" stroke="#10291F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Ranger shoulders & cream shirt with green neckerchief -->
+    <path d="M-16 33 C-16 19 16 19 16 33 Z" fill="#FBF6E9" />
+    <path d="M-7 22 L7 22 L0 30 Z" fill="#2E7D57" stroke-width="1.4" />
+    <!-- Warm friendly face peeking cleanly above the bush -->
+    <circle cx="0" cy="12" r="13.5" fill="#FBE3C4" />
+    <ellipse cx="-8.5" cy="16.2" rx="2.3" ry="1.5" fill="#D9653B" opacity="0.32" stroke="none" />
+    <ellipse cx="6.2" cy="16.2" rx="2.3" ry="1.5" fill="#D9653B" opacity="0.32" stroke="none" />
+    <!-- Wide expressive side-eyeing eyes glancing left toward Big Rex -->
+    <ellipse cx="-6.0" cy="12.2" rx="3.4" ry="3.7" fill="#FFFFFF" stroke-width="1.4" />
+    <circle cx="-7.3" cy="12.0" r="1.75" fill="#10291F" stroke="none" />
+    <circle cx="-6.5" cy="10.9" r="0.65" fill="#FFFFFF" stroke="none" />
+    <ellipse cx="2.6" cy="12.2" rx="3.4" ry="3.7" fill="#FFFFFF" stroke-width="1.4" />
+    <circle cx="1.3" cy="12.0" r="1.75" fill="#10291F" stroke="none" />
+    <circle cx="2.1" cy="10.9" r="0.65" fill="#FFFFFF" stroke="none" />
+    <path d="M-3.4 18.8 Q-1.5 17.8 0.4 18.8" stroke-width="1.3" />
+    <!-- Iconic Ranger bucket hat lifted cleanly above the eyes -->
+    <ellipse cx="0" cy="1.2" rx="22" ry="5.2" fill="#1F4D3A" />
+    <path d="M-13 0.2 L-10.5 -12.2 C-8.5 -16.6 8.5 -16.6 10.5 -12.2 L13 0.2 Z" fill="#2E7D57" />
+    <path d="M-7.5 -11.2 C-4.5 -14.2 0 -14.6 4 -13.6" stroke="#FFFFFF" stroke-width="1.6" opacity="0.32" />
+    <path d="M-12.4 -4.2 L12.4 -4.2 L13 0.2 L-13 0.2 Z" fill="#F2B134" stroke-width="1.5" />
+    <path d="M-21.2 1.2 C-13.5 5.8 13.5 5.8 21.2 1.2" fill="none" stroke="#2E7D57" stroke-width="1.8" />
+    <ellipse cx="0" cy="1.2" rx="22" ry="5.2" fill="none" />
+  </g>
 
-    <!-- Left fern fan -->
+  <!-- Lush layered right foreground fern-bush with tiny gripping hands -->
+  <g transform="translate(838 806) scale(3.85)" stroke="#10291F" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-40 28 C-42 6 -28 -5 -12 4 L-12 28 Z" fill="#2E7D57" />
+    <path d="M40 28 C42 7 28 -4 12 5 L12 28 Z" fill="#2E7D57" />
+    <path d="M-16 28 C-32 16 -44 6 -50 -8 C-35 -2 -24 10 -16 28 Z" fill="#4CAF6A" />
+    <path d="M18 28 C32 14 44 6 54 -4 C46 10 34 18 18 28 Z" fill="#4CAF6A" />
+    <path d="M-35 28 C-35 4 -14 -3 0 2 C14 -3 35 4 35 28 Z" fill="#4CAF6A" />
+    <path d="M-19 12 C-13 8 -7 9 -5 14" stroke="#A8DDB0" stroke-width="1.8" />
+    <path d="M8 13 C14 9 20 10 23 15" stroke="#A8DDB0" stroke-width="1.8" />
+    <path d="M-40 0 L-22 18 M44 8 L24 19" stroke="#1F4D3A" stroke-width="1.1" opacity="0.55" />
+    <ellipse cx="-12.5" cy="1.2" rx="4.2" ry="3.1" fill="#FBE3C4" stroke-width="1.5" />
+    <ellipse cx="11.5" cy="1.4" rx="4.2" ry="3.1" fill="#FBE3C4" stroke-width="1.5" />
+  </g>
+
+  <!-- Left foreground fern fan -->
+  <g stroke="#10291F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="#4CAF6A">
     <path d="M168 892 C114 844 74 788 58 716 C122 748 154 812 168 892 Z" />
     <path d="M168 892 C160 820 168 748 200 684 C224 756 208 828 168 892 Z" />
     <path d="M168 892 C208 828 256 780 328 756 C296 820 240 868 168 892 Z" />
     <path d="M168 892 C224 868 288 860 352 876 C296 900 232 904 168 892 Z" />
     <path d="M168 892 C112 876 48 868 -8 876 C40 900 104 904 168 892 Z" />
   </g>
-  <!-- Fern leaf midribs -->
+  <!-- Left fern leaf midribs -->
   <g stroke="#1F4D3A" stroke-width="4" stroke-linecap="round" opacity="0.65">
-    <path d="M844 896 L744 774 M844 896 L844 762 M844 896 L962 798" />
     <path d="M168 884 L74 732 M168 884 L196 708 M168 884 L312 770" />
   </g>
 

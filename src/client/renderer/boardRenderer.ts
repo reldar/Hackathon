@@ -587,27 +587,54 @@ function drawVisionCones(
 // Layer 5 — Patrol Routes & Hollow Next-Tile Silhouettes (BG §9.4)
 // ---------------------------------------------------------------------------
 
-function drawPatrolChevron(
+/**
+ * Draws a crisp, subtle turn-around tick + center dot at a back-and-forth
+ * patrol endpoint, perpendicular to the track, so the dotted route terminates
+ * cleanly without colliding with dinosaurs or vision cones.
+ */
+function drawPatrolEndpointTick(
   ctx: CanvasRenderingContext2D,
-  mx: number,
-  my: number,
+  cx: number,
+  cy: number,
   angle: number,
   tilePx: number,
 ): void {
   const s = tilePx / board.artBase;
+  const tickHalf = 5.2 * s;
   ctx.save();
-  ctx.translate(mx, my);
-  ctx.rotate(angle);
-  ctx.beginPath();
-  ctx.moveTo(-3.2 * s, -3.6 * s);
-  ctx.lineTo(2.8 * s, 0);
-  ctx.lineTo(-3.2 * s, 3.6 * s);
-  ctx.strokeStyle = hexToRgba(visionPatterns.patrolLine.color, visionPatterns.patrolLine.alpha + 0.12);
-  ctx.lineWidth = 2.0 * s;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+  ctx.translate(cx, cy);
+  ctx.rotate(angle + Math.PI / 2);
   ctx.setLineDash([]);
+  ctx.strokeStyle = hexToRgba(visionPatterns.patrolLine.color, visionPatterns.patrolLine.alpha + 0.2);
+  ctx.lineWidth = 2.4 * s;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-tickHalf, 0);
+  ctx.lineTo(tickHalf, 0);
   ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 2.6 * s, 0, Math.PI * 2);
+  ctx.fillStyle = hexToRgba(visionPatterns.patrolLine.color, visionPatterns.patrolLine.alpha + 0.2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Draws a subtle waypoint dot at corners of closed-loop patrols.
+ */
+function drawPatrolCornerDot(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  tilePx: number,
+): void {
+  const s = tilePx / board.artBase;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 2.8 * s, 0, Math.PI * 2);
+  ctx.fillStyle = hexToRgba(visionPatterns.patrolLine.color, visionPatterns.patrolLine.alpha + 0.16);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -634,13 +661,26 @@ function drawPatrolRoutesLayer(
     ctx.setLineDash([patrolLine.dotSizePx * s, patrolLine.gapPx * s]);
 
     const drawnSegments = new Set<string>();
+    const neighbors = new Map<TileCoordKey, Map<TileCoordKey, Coord>>();
+    const coordsByKey = new Map<TileCoordKey, Coord>();
+
     for (let i = 0; i < patrol.length; i += 1) {
       const from = patrol[i]!;
       const to = patrol[(i + 1) % patrol.length]!;
       if (coordsEqual(from, to)) continue;
 
-      const segA = `${from.x},${from.y}->${to.x},${to.y}`;
-      const segB = `${to.x},${to.y}->${from.x},${from.y}`;
+      const fromKey = toCoordKey(from);
+      const toKey = toCoordKey(to);
+      coordsByKey.set(fromKey, from);
+      coordsByKey.set(toKey, to);
+
+      if (!neighbors.has(fromKey)) neighbors.set(fromKey, new Map());
+      if (!neighbors.has(toKey)) neighbors.set(toKey, new Map());
+      neighbors.get(fromKey)!.set(toKey, to);
+      neighbors.get(toKey)!.set(fromKey, from);
+
+      const segA = `${fromKey}->${toKey}`;
+      const segB = `${toKey}->${fromKey}`;
       const p1 = tileCenterPx(from, tilePx);
       const p2 = tileCenterPx(to, tilePx);
 
@@ -651,17 +691,39 @@ function drawPatrolRoutesLayer(
         ctx.stroke();
         drawnSegments.add(segA);
       }
-
-      // Directional chevron every 2 tiles (or on segment 0 for 2-tile patrols)
-      if (i % patrolLine.chevronEveryTiles === 0) {
-        const angle = Math.atan2(p2.cy - p1.cy, p2.cx - p1.cx);
-        const mx = (p1.cx + p2.cx) / 2;
-        const my = (p1.cy + p2.cy) / 2;
-        drawPatrolChevron(ctx, mx, my, angle, tilePx);
-      }
     }
 
     ctx.setLineDash([]);
+
+    // 2. Clean endpoint turn-around ticks (linear patrols) or subtle corner dots (closed loops)
+    let hasEndpoints = false;
+    for (const [key, adj] of neighbors) {
+      if (adj.size !== 1) continue;
+      hasEndpoints = true;
+      const coord = coordsByKey.get(key)!;
+      const [onlyNeighbor] = adj.values();
+      if (!onlyNeighbor) continue;
+      const p1 = tileCenterPx(coord, tilePx);
+      const p2 = tileCenterPx(onlyNeighbor, tilePx);
+      const angle = Math.atan2(p2.cy - p1.cy, p2.cx - p1.cx);
+      drawPatrolEndpointTick(ctx, p1.cx, p1.cy, angle, tilePx);
+    }
+
+    if (!hasEndpoints) {
+      for (const [key, adj] of neighbors) {
+        if (adj.size !== 2) continue;
+        const coord = coordsByKey.get(key)!;
+        const [n1, n2] = [...adj.values()];
+        if (!n1 || !n2) continue;
+        // Mark corners where the loop turns (non-collinear neighbors)
+        const isCollinear =
+          (n1.x === coord.x && n2.x === coord.x) || (n1.y === coord.y && n2.y === coord.y);
+        if (!isCollinear) {
+          const { cx, cy } = tileCenterPx(coord, tilePx);
+          drawPatrolCornerDot(ctx, cx, cy, tilePx);
+        }
+      }
+    }
   }
 
   // 2. Hollow next-tile silhouette at 40% opacity (BG §9.4)
@@ -1094,7 +1156,7 @@ export function renderBoard(
     });
   }
 
-  // --- Z-Layer 5: Patrol routes + chevrons + hollow next-tile silhouettes ---
+  // --- Z-Layer 5: Patrol routes + endpoint ticks + hollow next-tile silhouettes ---
   const isMidStepAnimation =
     (crossFade !== null && cfProgress < 1) ||
     effects?.playerRenderPos !== undefined ||

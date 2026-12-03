@@ -96,6 +96,9 @@ const SHELL_CSS = `
     .dd-shell {
       padding: var(--dd-space-6);
     }
+    .dd-shell[data-mode='play'] {
+      padding: var(--dd-space-4) var(--dd-space-6);
+    }
   }
 
   .dd-header {
@@ -311,8 +314,8 @@ const SHELL_CSS = `
   /* BG §11.4, N1: tighten outer play frame on short phones (375×667) while keeping 8 px safe edge & >= 44 px tap targets. */
   @media (max-height: 720px) {
     .dd-shell[data-mode='play'] {
-      padding-top: max(var(--dd-space-2), env(safe-area-inset-top));
-      padding-bottom: max(var(--dd-space-2), env(safe-area-inset-bottom));
+      padding-top: max(6px, env(safe-area-inset-top));
+      padding-bottom: max(6px, env(safe-area-inset-bottom));
       gap: var(--dd-space-1);
     }
   }

@@ -49,6 +49,25 @@ afterEach(() => {
 });
 
 describe('PlayScreen: removing a selected step', () => {
+  it('shows Undo disabled at 0/14 and removes the last step once steps are planned', () => {
+    const undo = button('Undo last step');
+    expect(undo.disabled).toBe(true);
+    expect(planned()).toBe('0 of 14 steps planned');
+
+    click('Plan step down');
+    click('Plan step up');
+    expect(planned()).toBe('2 of 14 steps planned');
+    expect(button('Undo last step').disabled).toBe(false);
+
+    click('Undo last step');
+    expect(planned()).toBe('1 of 14 steps planned');
+    expect(button('Step 1: down')).toBeTruthy();
+
+    click('Undo last step');
+    expect(planned()).toBe('0 of 14 steps planned');
+    expect(button('Undo last step').disabled).toBe(true);
+  });
+
   it('lets the next arrow add a new step instead of overwriting another slot', () => {
     // Park #001's par path starts D U L, so these three are legal.
     click('Plan step down');
