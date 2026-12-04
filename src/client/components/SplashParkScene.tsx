@@ -1,29 +1,49 @@
 const SPLASH_SCENE_CSS = `
   @keyframes dd-splash-sweat {
-    0%, 6% { opacity: 0; transform: translateY(-2px) scale(0.88); }
+    0%, 6% { opacity: 0; transform: translateY(-2px) scale(0.86); }
     18% { opacity: 1; transform: translateY(0px) scale(1); }
-    70% { opacity: 1; transform: translateY(8.5px) scale(0.97); }
-    86%, 100% { opacity: 0; transform: translateY(11px) scale(0.9); }
+    72% { opacity: 1; transform: translateY(11px) scale(0.96); }
+    88%, 100% { opacity: 0; transform: translateY(14px) scale(0.88); }
   }
   @keyframes dd-splash-rex-breathe {
     0%, 100% { transform: translateY(0px) rotate(0deg); }
-    50% { transform: translateY(-1.8px) rotate(-0.9deg); }
+    50% { transform: translateY(-2px) rotate(-0.8deg); }
+  }
+  @keyframes dd-splash-rex-eye {
+    0%, 55%, 86%, 100% { transform: translate(0px, 0px); }
+    64%, 78% { transform: translate(1.8px, 1.4px); }
   }
   @keyframes dd-splash-ranger-duck {
     0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(1.4px); }
+    50% { transform: translateY(1.6px); }
   }
   @keyframes dd-splash-eyes {
-    0%, 58%, 84%, 100% { transform: translateX(0px); }
-    66%, 76% { transform: translateX(2.8px); }
+    0%, 54%, 84%, 100% { transform: translate(0px, 0px); }
+    63%, 75% { transform: translate(3.2px, -1.6px); }
   }
-  @keyframes dd-splash-bush-sway {
+  @keyframes dd-splash-frond-front {
     0%, 100% { transform: rotate(0deg); }
-    50% { transform: rotate(1.6deg); }
+    50% { transform: rotate(1.7deg); }
   }
-  @keyframes dd-splash-fern-sway {
+  @keyframes dd-splash-frond-tall {
     0%, 100% { transform: rotate(0deg); }
-    50% { transform: rotate(-1.8deg); }
+    50% { transform: rotate(-2.1deg); }
+  }
+  @keyframes dd-splash-fern-tuft {
+    0%, 100% { transform: rotate(0deg); }
+    50% { transform: rotate(2deg); }
+  }
+  @keyframes dd-splash-fern-left {
+    0%, 100% { transform: rotate(0deg); }
+    50% { transform: rotate(-1.9deg); }
+  }
+  @keyframes dd-splash-mist-a {
+    0%, 100% { transform: translateX(0px); opacity: 0.34; }
+    50% { transform: translateX(9px); opacity: 0.48; }
+  }
+  @keyframes dd-splash-mist-b {
+    0%, 100% { transform: translateX(0px); opacity: 0.28; }
+    50% { transform: translateX(-8px); opacity: 0.42; }
   }
   .dd-sp-sweat {
     transform-box: fill-box;
@@ -31,8 +51,11 @@ const SPLASH_SCENE_CSS = `
     animation: dd-splash-sweat 2.8s var(--dd-ease-out) infinite;
   }
   .dd-sp-rex-head {
-    transform-origin: 116px 124px;
+    transform-origin: 76px 124px;
     animation: dd-splash-rex-breathe 3.6s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+  }
+  .dd-sp-rex-pupil {
+    animation: dd-splash-rex-eye 5.2s var(--dd-ease-out) infinite;
   }
   .dd-sp-ranger {
     animation: dd-splash-ranger-duck 3.4s cubic-bezier(0.77, 0, 0.175, 1) infinite;
@@ -40,20 +63,157 @@ const SPLASH_SCENE_CSS = `
   .dd-sp-pupils {
     animation: dd-splash-eyes 4.8s var(--dd-ease-out) infinite;
   }
-  .dd-sp-bush {
-    transform-origin: 218px 186px;
-    animation: dd-splash-bush-sway 4.2s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+  .dd-sp-frond-front {
+    transform-origin: 356px 190px;
+    animation: dd-splash-frond-front 4.2s cubic-bezier(0.77, 0, 0.175, 1) infinite;
   }
-  .dd-sp-fern {
-    transform-origin: 48px 186px;
-    animation: dd-splash-fern-sway 4.0s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+  .dd-sp-frond-tall {
+    transform-origin: 358px 190px;
+    animation: dd-splash-frond-tall 3.9s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+  }
+  .dd-sp-fern-top {
+    transform-origin: 222px 67px;
+    animation: dd-splash-fern-tuft 4.4s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+  }
+  .dd-sp-fern-mid {
+    transform-origin: 186px 119px;
+    animation: dd-splash-fern-tuft 4.1s cubic-bezier(0.77, 0, 0.175, 1) infinite reverse;
+  }
+  .dd-sp-fern-left {
+    transform-origin: 18px 189px;
+    animation: dd-splash-fern-left 4.0s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+  }
+  .dd-sp-mist-a {
+    animation: dd-splash-mist-a 9.5s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+  }
+  .dd-sp-mist-b {
+    animation: dd-splash-mist-b 11s cubic-bezier(0.77, 0, 0.175, 1) infinite;
   }
   @media (prefers-reduced-motion: reduce) {
-    .dd-sp-sweat, .dd-sp-rex-head, .dd-sp-ranger, .dd-sp-pupils, .dd-sp-bush, .dd-sp-fern {
+    .dd-sp-sweat,
+    .dd-sp-rex-head,
+    .dd-sp-rex-pupil,
+    .dd-sp-ranger,
+    .dd-sp-pupils,
+    .dd-sp-frond-front,
+    .dd-sp-frond-tall,
+    .dd-sp-fern-top,
+    .dd-sp-fern-mid,
+    .dd-sp-fern-left,
+    .dd-sp-mist-a,
+    .dd-sp-mist-b {
       animation: none;
     }
   }
 `;
+
+interface PinnateFrondSpec {
+  readonly x0: number;
+  readonly y0: number;
+  readonly cx: number;
+  readonly cy: number;
+  readonly x1: number;
+  readonly y1: number;
+  readonly pairs: number;
+  readonly maxLen: number;
+  readonly maxWidth: number;
+  readonly angleSpreadDeg: number;
+}
+
+interface Leaflet {
+  readonly key: string;
+  readonly d: string;
+}
+
+/** Deterministic quadratic-Bezier pinnate fern frond generator (flat Sticker Park style). */
+function buildPinnateFrond(spec: PinnateFrondSpec): { spine: string; leaflets: readonly Leaflet[] } {
+  const { x0, y0, cx, cy, x1, y1, pairs, maxLen, maxWidth, angleSpreadDeg } = spec;
+  const leaflets: Leaflet[] = [];
+  const spreadRad = (angleSpreadDeg * Math.PI) / 180;
+
+  for (let i = 0; i < pairs; i += 1) {
+    const t = 0.1 + (i / (pairs - 1)) * 0.84;
+    const mt = 1 - t;
+    const px = mt * mt * x0 + 2 * mt * t * cx + t * t * x1;
+    const py = mt * mt * y0 + 2 * mt * t * cy + t * t * y1;
+    const tx = 2 * mt * (cx - x0) + 2 * t * (x1 - cx);
+    const ty = 2 * mt * (cy - y0) + 2 * t * (y1 - cy);
+    const baseAngle = Math.atan2(ty, tx);
+
+    // Taper smoothly toward tip and gently at the stem base
+    const env = Math.sin(Math.pow(t, 0.78) * Math.PI * 0.92 + 0.12);
+    const len = Math.max(5.5, maxLen * env);
+    const w = Math.max(2.1, maxWidth * env);
+
+    for (const side of [-1, 1] as const) {
+      const a = baseAngle + side * spreadRad;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const nx = -sa;
+      const ny = ca;
+      const tipX = px + ca * len;
+      const tipY = py + sa * len;
+      const midX = px + ca * (len * 0.56);
+      const midY = py + sa * (len * 0.56);
+      const c1x = midX + nx * w;
+      const c1y = midY + ny * w;
+      const c2x = midX - nx * w;
+      const c2y = midY - ny * w;
+      leaflets.push({
+        key: `${i}-${side}`,
+        d: `M${px.toFixed(1)} ${py.toFixed(1)} Q${c1x.toFixed(1)} ${c1y.toFixed(1)} ${tipX.toFixed(1)} ${tipY.toFixed(1)} Q${c2x.toFixed(1)} ${c2y.toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)} Z`,
+      });
+    }
+  }
+
+  // Terminal tip leaflet
+  const endTx = 2 * (x1 - cx);
+  const endTy = 2 * (y1 - cy);
+  const endA = Math.atan2(endTy, endTx);
+  const tipLen = maxLen * 0.44;
+  const tipW = maxWidth * 0.46;
+  const tTipX = x1 + Math.cos(endA) * tipLen;
+  const tTipY = y1 + Math.sin(endA) * tipLen;
+  const tMidX = x1 + Math.cos(endA) * (tipLen * 0.52);
+  const tMidY = y1 + Math.sin(endA) * (tipLen * 0.52);
+  const tNx = -Math.sin(endA);
+  const tNy = Math.cos(endA);
+  leaflets.push({
+    key: 'tip',
+    d: `M${x1.toFixed(1)} ${y1.toFixed(1)} Q${(tMidX + tNx * tipW).toFixed(1)} ${(tMidY + tNy * tipW).toFixed(1)} ${tTipX.toFixed(1)} ${tTipY.toFixed(1)} Q${(tMidX - tNx * tipW).toFixed(1)} ${(tMidY - tNy * tipW).toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)} Z`,
+  });
+
+  return {
+    spine: `M${x0} ${y0} Q${cx} ${cy} ${x1} ${y1}`,
+    leaflets,
+  };
+}
+
+const FRONT_FROND = buildPinnateFrond({
+  x0: 360,
+  y0: 190,
+  cx: 288,
+  cy: 169,
+  x1: 214,
+  y1: 152,
+  pairs: 15,
+  maxLen: 20,
+  maxWidth: 4.8,
+  angleSpreadDeg: 64,
+});
+
+const TALL_FROND = buildPinnateFrond({
+  x0: 364,
+  y0: 192,
+  cx: 356,
+  cy: 134,
+  x1: 344,
+  y1: 82,
+  pairs: 14,
+  maxLen: 22.5,
+  maxWidth: 4.9,
+  angleSpreadDeg: 68,
+});
 
 export interface SplashParkSceneProps {
   readonly className?: string;
@@ -61,199 +221,283 @@ export interface SplashParkSceneProps {
 
 /**
  * Inline animated Sticker Park hero diorama for StartScreen (BG §7.4, §11.3, §11.6).
- * Kept in sync with `assets/splash/dd_splash_park.svg`; uses pure GPU-composited
- * CSS `transform`/`opacity` loops with full `prefers-reduced-motion` fallback.
+ * Close-up Morning Mist framing: Big Rex leaning over a rounded boulder on the left,
+ * Ranger wearing the blue backpack ducking behind feathery ferns on the right, and
+ * the Escape Orange helipad on the upper ridge. Pure GPU CSS transforms/opacity only.
  */
 export function SplashParkScene({ className = 'dd-splash' }: SplashParkSceneProps) {
   return (
     <svg
       className={className}
-      viewBox="0 0 320 200"
-      width={320}
-      height={200}
+      viewBox="0 0 380 194"
+      width={380}
+      height={194}
       fill="none"
       aria-hidden="true"
     >
       <style>{SPLASH_SCENE_CSS}</style>
       <defs>
+        <clipPath id="dd-sp-frame-clip">
+          <rect x="3" y="3" width="374" height="184" rx="16" />
+        </clipPath>
         <clipPath id="dd-sp-rex-clip">
-          <path d="M84 136 C84 104 90 72 103 59 C112 50 124 47 136 47 L166 49 C177 50 182 57 180 71 L136 77 L173 86 C171 95 162 99 149 98 L135 98 C131 103 130 110 133 118 L134 136 Z" />
+          <path d="M22 118 C22 72 34 26 66 15 C84 9 101 16 109 24 C126 24 146 25 162 32 C176 38 182 48 180 60 C178 69 170 72 154 73 L100 73 C93 73 90 77 91 83 C92 88 97 90 107 90 L134 90 C145 90 153 86 158 81 C157 93 145 103 123 105 C110 106 100 105 92 103 L96 118 Z" />
         </clipPath>
         <clipPath id="dd-sp-mouth-clip">
-          <polygon points="136,76.5 179.2,70.5 172.5,86.5 136,84.5" />
+          <path d="M97 71 L154 71 C150 85 138 91 108 91 C92 91 88 85 89 79 C90 74 93 71 97 71 Z" />
         </clipPath>
         <clipPath id="dd-sp-rock-clip">
-          <path d="M68 156 C65 134 78 116 102 114 C118 112 132 118 142 122 C158 122 174 132 174 149 C174 161 164 167 150 167 L84 167 C73 167 69 162 68 156 Z" />
+          <path d="M-8 190 L-8 148 C-2 116 24 100 54 100 C78 100 98 112 112 126 C126 123 142 124 155 133 C168 142 172 158 164 174 C159 183 152 188 144 190 Z" />
         </clipPath>
       </defs>
 
-      <ellipse cx="160" cy="189" rx="146" ry="5.5" fill="var(--dd-canopy-900)" opacity="0.14" />
+      {/* Hard unblurred Sticker Park offset shadow under frame */}
+      <rect x="3" y="7" width="374" height="184" rx="16" fill="var(--dd-canopy-900)" opacity="0.22" />
 
-      <g stroke="var(--dd-canopy-900)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-        {/* Ground: tapered Sticker Park sand hills without cut-off vertical box walls */}
-        <path d="M18 184 C20 156 44 134 94 128 C144 122 184 134 224 124 C264 114 298 134 302 184 Z" fill="var(--dd-sand-300)" />
-        <path d="M12 186 C16 164 46 150 112 152 C176 154 226 146 276 154 C296 158 306 168 308 186 Z" fill="var(--dd-sand-200)" />
-        <g stroke="none" fill="var(--dd-canopy-900)" opacity="0.1">
-          <circle cx="152" cy="176" r="1.7" />
-          <circle cx="160" cy="179" r="1.2" />
-          <circle cx="282" cy="174" r="1.6" />
+      <g clipPath="url(#dd-sp-frame-clip)">
+        {/* Morning Mist sky */}
+        <rect x="3" y="3" width="374" height="184" fill="var(--dd-mood-mon)" />
+        <rect x="3" y="3" width="374" height="184" fill="var(--dd-fern-200)" opacity="0.26" />
+
+        {/* Subtle drifting flat mist ribbons */}
+        <g className="dd-sp-mist-a">
+          <rect x="158" y="20" width="92" height="11" rx="5.5" fill="var(--dd-white)" />
+          <rect x="200" y="36" width="54" height="8" rx="4" fill="var(--dd-white)" />
         </g>
-        <path d="M186 175 L183.5 170 M186 175 L188.5 170.5" stroke="var(--dd-canopy-900)" strokeWidth="1.4" opacity="0.18" />
-
-        {/* Distant Helipad */}
-        <g transform="translate(260 114)">
-          <ellipse cx="0" cy="3.6" rx="28" ry="10.2" fill="var(--dd-canopy-900)" opacity="0.18" stroke="none" />
-          <ellipse cx="0" cy="0" rx="28" ry="10.2" fill="var(--dd-escape-500)" />
-          <ellipse cx="0" cy="0" rx="21.5" ry="6.8" stroke="var(--dd-white)" strokeWidth="1.6" strokeDasharray="4.5 3.2" fill="none" />
-          <path d="M-5.2 -4.2 V4.2 M5.2 -4.2 V4.2 M-5.2 0 H5.2" stroke="var(--dd-canopy-900)" strokeWidth="2.6" />
+        <g className="dd-sp-mist-b">
+          <rect x="256" y="16" width="84" height="10" rx="5" fill="var(--dd-white)" />
+          <rect x="118" y="42" width="58" height="7.5" rx="3.75" fill="var(--dd-white)" />
         </g>
 
-        {/* Big Rex peeking fiercely over the boulder */}
-        <g className="dd-sp-rex-head">
-          <polygon points="135,76 179,70 172.5,87 135,85" fill="var(--dd-chomp-700)" stroke="none" />
-          <polygon points="135,76 179,70 172.5,87 135,85" fill="var(--dd-canopy-900)" opacity="0.46" stroke="none" />
+        <g stroke="var(--dd-canopy-900)" strokeWidth="3.1" strokeLinecap="round" strokeLinejoin="round">
+          {/* Upper-right sand hill */}
+          <path
+            d="M-6 92 C72 68 158 78 232 62 C282 51 334 48 386 60 L386 196 L-6 196 Z"
+            fill="var(--dd-sand-300)"
+          />
 
-          <path d="M84 136 C84 104 90 72 103 59 C112 50 124 47 136 47 L166 49 C177 50 182 57 180 71 L136 77 L173 86 C171 95 162 99 149 98 L135 98 C131 103 130 110 133 118 L134 136 Z" fill="var(--dd-rex-500)" stroke="none" />
-
-          <g clipPath="url(#dd-sp-rex-clip)" stroke="none">
-            <polygon points="82,92 100,98 86,110" fill="var(--dd-escape-700)" />
-            <polygon points="87,68 106,76 92,86" fill="var(--dd-escape-700)" />
-            <path d="M114 55 Q138 49 170 53 L169 59 Q138 56 115 62 Z" fill="var(--dd-white)" opacity="0.26" />
-            <path d="M135 98 C129 103 128 112 132 136 L119 136 C117 115 120 103 128 98 Z" fill="var(--dd-sand-50)" />
+          {/* Top-ridge fern tuft between Big Rex and the Helipad */}
+          <g className="dd-sp-fern-top" strokeWidth="2.4">
+            <path d="M222 67 C210 56 202 45 198 34 C211 40 218 52 222 67 Z" fill="var(--dd-ranger-500)" />
+            <path d="M222 67 C232 54 242 44 252 36 C246 50 236 60 222 67 Z" fill="var(--dd-ranger-500)" />
+            <path d="M222 67 C219 52 220 38 225 24 C232 39 231 54 222 67 Z" fill="var(--dd-fern-400)" />
+            <path d="M222 67 C209 62 197 62 187 67 C198 73 211 72 222 67 Z" fill="var(--dd-fern-400)" />
+            <path d="M222 67 C234 61 247 59 258 63 C247 70 234 71 222 67 Z" fill="var(--dd-fern-400)" />
+            <path d="M222 65 L202 38 M222 65 L224 29 M222 65 L247 41" stroke="var(--dd-canopy-700)" strokeWidth="1.5" opacity="0.58" />
           </g>
 
-          <path d="M84 136 C84 104 90 72 103 59 C112 50 124 47 136 47 L166 49 C177 50 182 57 180 71 L136 77 L173 86 C171 95 162 99 149 98 L135 98 C131 103 130 110 133 118 L134 136 Z" fill="none" />
+          {/* Foreground rolling sand slope */}
+          <path
+            d="M-6 86 C64 78 134 90 202 102 C264 113 324 108 386 104 L386 196 L-6 196 Z"
+            fill="var(--dd-sand-200)"
+          />
 
-          <g clipPath="url(#dd-sp-mouth-clip)" stroke="none" fill="var(--dd-white)">
-            <polygon points="141,76 145,83.5 149,75" />
-            <polygon points="152,74.4 156,82 160,73.3" />
-            <polygon points="163,72.8 167,80.2 171,71.7" />
-            <polygon points="147.5,85.2 151,79.6 154.5,85.8" />
-            <polygon points="158.8,86.4 162.3,80.8 165.8,87" />
+          {/* Mid-valley fern tuft between Big Rex and Ranger */}
+          <g className="dd-sp-fern-mid" strokeWidth="2.3">
+            <ellipse cx="186" cy="121.5" rx="22" ry="3.2" fill="var(--dd-canopy-900)" opacity="0.14" stroke="none" />
+            <path d="M186 119 C176 110 170 100 166 90 C177 96 183 107 186 119 Z" fill="var(--dd-ranger-500)" />
+            <path d="M186 119 C195 109 203 100 212 93 C206 105 198 114 186 119 Z" fill="var(--dd-ranger-500)" />
+            <path d="M186 119 C185 106 187 95 192 84 C197 96 195 108 186 119 Z" fill="var(--dd-fern-400)" />
+            <path d="M186 119 C175 115 165 115 157 119 C166 123 176 123 186 119 Z" fill="var(--dd-fern-400)" />
+            <path d="M186 119 C197 114 208 113 218 117 C208 122 196 123 186 119 Z" fill="var(--dd-fern-400)" />
+            <path d="M186 117 L170 94 M186 117 L191 89 M186 117 L207 97" stroke="var(--dd-canopy-700)" strokeWidth="1.4" opacity="0.58" />
           </g>
-          <line x1="179.4" y1="71" x2="172.8" y2="86" strokeWidth="2" />
 
-          <ellipse cx="169" cy="59.2" rx="2.1" ry="1.5" transform="rotate(-14 169 59.2)" fill="var(--dd-canopy-900)" stroke="none" />
+          {/* Rescue Orange Helipad perched on the upper-right hill */}
+          <g transform="translate(336 55)">
+            <ellipse cx="0" cy="4" rx="33" ry="12.5" fill="var(--dd-canopy-900)" opacity="0.18" stroke="none" />
+            <ellipse cx="0" cy="0" rx="33" ry="12.5" fill="var(--dd-escape-500)" strokeWidth="3" />
+            <ellipse cx="0" cy="0" rx="25.5" ry="8.4" stroke="var(--dd-white)" strokeWidth="2" strokeDasharray="6 4" fill="none" />
+            <path d="M-6.5 -5.4 V5.4 M6.5 -5.4 V5.4 M-6.5 0 H6.5" stroke="var(--dd-canopy-900)" strokeWidth="3.2" />
+          </g>
 
-          <circle cx="129.5" cy="64" r="7.4" fill="var(--dd-white)" strokeWidth="2.2" />
-          <circle cx="132.8" cy="65.8" r="3.4" fill="var(--dd-canopy-900)" stroke="none" />
-          <circle cx="131.5" cy="64.2" r="1.15" fill="var(--dd-white)" stroke="none" />
-          <path d="M119.5 56.5 L140.5 61.2" strokeWidth="3.8" />
-        </g>
+          {/* Big Rex leaning fiercely over the boulder */}
+          <g className="dd-sp-rex-head">
+            {/* Mouth cavity backdrop (kept strictly inside jaw contour) */}
+            <path d="M97 71 L154 71 C150 85 138 91 108 91 C92 91 88 85 89 79 C90 74 93 71 97 71 Z" fill="var(--dd-chomp-700)" stroke="none" />
 
-        {/* Sculpted faceted boulder in front of Big Rex */}
-        <ellipse cx="120" cy="167.5" rx="54" ry="5.5" fill="var(--dd-canopy-900)" opacity="0.16" stroke="none" />
-        <path d="M68 156 C65 134 78 116 102 114 C118 112 132 118 142 122 C158 122 174 132 174 149 C174 161 164 167 150 167 L84 167 C73 167 69 162 68 156 Z" fill="var(--dd-rock-500)" stroke="none" />
-        <g clipPath="url(#dd-sp-rock-clip)" stroke="none">
-          <path d="M64 152 L106 146 L134 132 L146 118 L180 120 L180 174 L64 174 Z" fill="var(--dd-rock-700)" />
-          <path d="M78 131 L98 119 L124 122 L114 133 L86 138 Z" fill="var(--dd-white)" opacity="0.24" />
-          <path d="M84 148 L108 141 L126 128 M108 141 L118 156" fill="none" stroke="var(--dd-canopy-900)" strokeWidth="2" opacity="0.34" />
-          <ellipse cx="151" cy="161" rx="8" ry="3.8" transform="rotate(-10 151 161)" fill="var(--dd-fern-400)" />
-          <ellipse cx="157" cy="158.5" rx="4.5" ry="2.6" transform="rotate(-18 157 158.5)" fill="var(--dd-fern-400)" />
-          <ellipse cx="149.5" cy="160" rx="3.4" ry="1.5" transform="rotate(-10 149.5 160)" fill="var(--dd-fern-200)" />
-        </g>
-        <path d="M68 156 C65 134 78 116 102 114 C118 112 132 118 142 122 C158 122 174 132 174 149 C174 161 164 167 150 167 L84 167 C73 167 69 162 68 156 Z" fill="none" />
+            {/* Rex head & thick neck */}
+            <path
+              d="M22 118 C22 72 34 26 66 15 C84 9 101 16 109 24 C126 24 146 25 162 32 C176 38 182 48 180 60 C178 69 170 72 154 73 L100 73 C93 73 90 77 91 83 C92 88 97 90 107 90 L134 90 C145 90 153 86 158 81 C157 93 145 103 123 105 C110 106 100 105 92 103 L96 118 Z"
+              fill="var(--dd-rex-500)"
+              stroke="none"
+            />
 
-        {/* Companion pebble at lower-left boulder base */}
-        <path d="M62 162 C61 153 69 149 77 150 C85 151 89 156 88 163 C87 167 80 168 73 168 C66 168 62.5 166 62 162 Z" fill="var(--dd-rock-700)" />
-        <ellipse cx="72" cy="155" rx="4.2" ry="1.7" transform="rotate(-14 72 155)" fill="var(--dd-white)" opacity="0.24" stroke="none" />
-
-        {/* Tiny T-Rex arm emerging seamlessly from torso and resting flush on boulder ridge (no stump, no gap) */}
-        <ellipse cx="131" cy="128.5" rx="13.5" ry="3.2" transform="rotate(14 131 128.5)" fill="var(--dd-canopy-900)" opacity="0.22" stroke="none" />
-        <path d="M107 109 C117 110 128 116 137 123 C140.5 124.5 141 128.5 137.5 130.5 C134.5 131.8 131.5 130.5 129 129 C121 124.5 113 121 105 118 Z" fill="var(--dd-rex-500)" stroke="none" />
-        <path d="M111 110 C120 112 129 117 137 123 C140.5 124.5 141 128.5 137.5 130.5 C134.5 131.8 131.5 130.5 129 129 C122 125 115 121.8 109 119.5" fill="none" stroke="var(--dd-canopy-900)" strokeWidth="2.3" />
-        <path d="M137.5 124.2 L144 123.5 M136 128.2 L142 130" stroke="var(--dd-canopy-900)" strokeWidth="4.2" />
-        <path d="M137.5 124.2 L144 123.5 M136 128.2 L142 130" stroke="var(--dd-sand-50)" strokeWidth="1.9" />
-
-        {/* Explorer Ranger hiding behind the right bush with animated nervous sweat drop */}
-        <g className="dd-sp-ranger">
-          <g transform="translate(218 132) scale(1.12)">
-            <rect x="8.5" y="14" width="13.5" height="17" rx="4.5" fill="var(--dd-pack-500)" />
-            <rect x="13.5" y="19" width="5" height="4" rx="1.2" fill="var(--dd-amber-400)" strokeWidth="1.6" />
-
-            <path d="M-16 33 C-16 19 16 19 16 33 Z" fill="var(--dd-raptor-500)" />
-            <polygon points="-7.5,21.5 7.5,21.5 0,31" fill="var(--dd-rex-500)" strokeWidth="1.8" />
-            <circle cx="0" cy="23.2" r="2.2" fill="var(--dd-escape-700)" strokeWidth="1.5" />
-            <path d="M6.5 21 L13 31" stroke="var(--dd-pack-500)" strokeWidth="2.6" />
-
-            <circle cx="0" cy="12" r="13.5" fill="var(--dd-mood-thu)" />
-            <ellipse cx="-8.5" cy="16.2" rx="2.3" ry="1.5" fill="var(--dd-rex-500)" opacity="0.3" stroke="none" />
-            <ellipse cx="6.2" cy="16.2" rx="2.3" ry="1.5" fill="var(--dd-rex-500)" opacity="0.3" stroke="none" />
-
-            <ellipse cx="-5.8" cy="12.2" rx="3.4" ry="3.7" fill="var(--dd-white)" strokeWidth="1.7" />
-            <ellipse cx="2.8" cy="12.2" rx="3.4" ry="3.7" fill="var(--dd-white)" strokeWidth="1.7" />
-            <g className="dd-sp-pupils" stroke="none">
-              <circle cx="-7.1" cy="12.0" r="1.75" fill="var(--dd-canopy-900)" />
-              <circle cx="-6.3" cy="10.9" r="0.65" fill="var(--dd-white)" />
-              <circle cx="1.5" cy="12.0" r="1.75" fill="var(--dd-canopy-900)" />
-              <circle cx="2.3" cy="10.9" r="0.65" fill="var(--dd-white)" />
+            {/* Clipped cel-highlights on forehead dome and snout ridge */}
+            <g clipPath="url(#dd-sp-rex-clip)" stroke="none">
+              <path d="M51 28 C64 19 84 18 99 24" stroke="var(--dd-white)" strokeWidth="5.5" strokeLinecap="round" opacity="0.34" fill="none" />
+              <path d="M118 31 C138 31 155 35 166 42" stroke="var(--dd-white)" strokeWidth="4.6" strokeLinecap="round" opacity="0.28" fill="none" />
+              <path d="M84 103 C92 106 106 106 118 105 L114 118 L82 118 Z" fill="var(--dd-escape-700)" opacity="0.35" />
             </g>
 
-            <path d="M-3.5 18.8 Q-1.5 17.5 0.5 18.8" strokeWidth="1.6" />
+            {/* Teeth clipped inside mouth */}
+            <g clipPath="url(#dd-sp-mouth-clip)">
+              <polygon points="107,71 112.5,81 118,71" fill="var(--dd-white)" strokeWidth="2.2" />
+              <polygon points="124,71 129.5,81 135,71" fill="var(--dd-white)" strokeWidth="2.2" />
+              <polygon points="140,71 144.8,79 149.5,71" fill="var(--dd-white)" strokeWidth="2.2" />
+              <polygon points="117,91 122,82.5 127,91" fill="var(--dd-white)" strokeWidth="2.2" />
+              <polygon points="133,90.5 137.5,83.5 142,90" fill="var(--dd-white)" strokeWidth="2.2" />
+            </g>
 
+            {/* Crisp outer outline of Rex head & open mouth */}
+            <path
+              d="M22 118 C22 72 34 26 66 15 C84 9 101 16 109 24 C126 24 146 25 162 32 C176 38 182 48 180 60 C178 69 170 72 154 73 L100 73 C93 73 90 77 91 83 C92 88 97 90 107 90 L134 90 C145 90 153 86 158 81 C157 93 145 103 123 105 C110 106 100 105 92 103 L96 118"
+              fill="none"
+              strokeWidth="4"
+            />
+            <path d="M153.5 72.5 C151 77.5 148 82.5 143 86" fill="none" strokeWidth="3.2" />
+
+            {/* Nostril */}
+            <ellipse cx="161" cy="45" rx="2.7" ry="1.8" transform="rotate(-14 161 45)" fill="var(--dd-canopy-900)" stroke="none" />
+
+            {/* Big expressive eye & slanted angry brow */}
+            <circle cx="92" cy="45" r="12.2" fill="var(--dd-white)" strokeWidth="3.4" />
+            <g className="dd-sp-rex-pupil" stroke="none">
+              <circle cx="96.6" cy="46.8" r="5.5" fill="var(--dd-canopy-900)" />
+              <circle cx="94.6" cy="44.2" r="2" fill="var(--dd-white)" />
+            </g>
+            <path d="M70 28 L111 38" strokeWidth="5.4" />
+          </g>
+
+          {/* Rounded two-humped foreground boulder */}
+          <path
+            d="M-8 190 L-8 148 C-2 116 24 100 54 100 C78 100 98 112 112 126 C126 123 142 124 155 133 C168 142 172 158 164 174 C159 183 152 188 144 190 Z"
+            fill="var(--dd-rock-500)"
+            stroke="none"
+          />
+          <g clipPath="url(#dd-sp-rock-clip)" stroke="none">
+            <path d="M-10 162 C36 168 92 174 170 156 L172 194 L-10 194 Z" fill="var(--dd-rock-700)" opacity="0.52" />
+            <path d="M22 115 C38 106 60 105 76 113" stroke="var(--dd-white)" strokeWidth="5.5" strokeLinecap="round" opacity="0.22" fill="none" />
+            <ellipse cx="131" cy="138" rx="14" ry="4.5" transform="rotate(-10 131 138)" fill="var(--dd-white)" opacity="0.22" />
+          </g>
+          <path
+            d="M-8 148 C-2 116 24 100 54 100 C78 100 98 112 112 126 C126 123 142 124 155 133 C168 142 172 158 164 174 C159 183 152 188 144 190"
+            fill="none"
+            strokeWidth="4"
+          />
+
+          {/* Big Rex forearm resting seamlessly flush on the boulder saddle (zero gap) */}
+          <ellipse cx="94" cy="129" rx="20" ry="5" transform="rotate(24 94 129)" fill="var(--dd-canopy-900)" opacity="0.18" stroke="none" />
+          <path
+            d="M59 101 C77 104 97 115 110 126 C114 129 113 136 107 136 C103 139 98 139 95 136 C90 137 86 134 87 129 C79 122 69 116 58 113 Z"
+            fill="var(--dd-rex-500)"
+            stroke="none"
+          />
+          <path
+            d="M68 105 C83 108 98 116 110 126 C114 129 113 136 107 136 C103 139 98 139 95 136 C90 137 86 134 87 129 C79 122 70 116 60 113"
+            fill="none"
+            strokeWidth="3.6"
+          />
+          {/* Subtle toe notch lines */}
+          <path d="M104 130 L107 135 M95 130 L95 135" fill="none" strokeWidth="2.4" />
+
+          {/* Bottom-left foreground fern cluster */}
+          <g className="dd-sp-fern-left" strokeWidth="3">
+            <path d="M14 192 C8 166 10 144 16 122 C24 144 24 168 14 192 Z" fill="var(--dd-ranger-500)" />
+            <path d="M14 192 C25 168 40 150 62 138 C51 162 36 179 14 192 Z" fill="var(--dd-fern-400)" />
+            <path d="M14 192 C32 180 52 174 72 173 C54 187 34 192 14 192 Z" fill="var(--dd-fern-400)" />
+            <path d="M14 188 L16 130 M14 188 L56 144 M14 188 L64 177" stroke="var(--dd-canopy-700)" strokeWidth="1.8" opacity="0.62" />
+          </g>
+
+          {/* Explorer Ranger wearing the blue backpack and ducking nervously behind the right ferns */}
+          <g className="dd-sp-ranger">
+            {/* Blue backpack worn on the Ranger's back */}
+            <rect x="296" y="116" width="28" height="36" rx="8" fill="var(--dd-pack-500)" strokeWidth="3.4" />
+            <rect x="307" y="126" width="10" height="8.5" rx="2.2" fill="var(--dd-amber-400)" strokeWidth="2.4" />
+
+            {/* Ranger shoulders & bandana */}
+            <path d="M250 152 C252 133 304 133 306 152 Z" fill="var(--dd-raptor-500)" strokeWidth="3.4" />
+            <polygon points="266,136 290,136 278,148" fill="var(--dd-twig-600)" strokeWidth="2.6" />
+            <path d="M292 136 L301 148" stroke="var(--dd-pack-500)" strokeWidth="3.8" />
+
+            {/* Expressive chibi head */}
+            <circle cx="278" cy="112" r="27" fill="var(--dd-mood-thu)" strokeWidth="3.6" />
+            {/* Cheek blushes */}
+            <ellipse cx="260" cy="119" rx="5.2" ry="3.2" fill="var(--dd-rex-500)" opacity="0.3" stroke="none" />
+            <ellipse cx="293" cy="119" rx="5.2" ry="3.2" fill="var(--dd-rex-500)" opacity="0.3" stroke="none" />
+
+            {/* Big nervous eyes looking left at Big Rex */}
+            <circle cx="268" cy="110" r="8.2" fill="var(--dd-white)" strokeWidth="2.8" />
+            <circle cx="285" cy="110" r="8.2" fill="var(--dd-white)" strokeWidth="2.8" />
+            <g className="dd-sp-pupils" stroke="none">
+              <circle cx="265" cy="109.2" r="4.3" fill="var(--dd-canopy-900)" />
+              <circle cx="266.6" cy="107.2" r="1.5" fill="var(--dd-white)" />
+              <circle cx="282" cy="109.2" r="4.3" fill="var(--dd-canopy-900)" />
+              <circle cx="283.6" cy="107.2" r="1.5" fill="var(--dd-white)" />
+            </g>
+
+            {/* Worried frown */}
+            <path d="M272 125.5 Q277 121.5 282 125.5" fill="none" strokeWidth="2.7" />
+
+            {/* Animated nervous sweat drop rolling down the Ranger's temple */}
             <g className="dd-sp-sweat">
               <path
-                d="M-11.8 4.4 C-11.8 4.4 -8.8 8.4 -8.8 10.4 C-8.8 12.1 -10.1 13.4 -11.8 13.4 C-13.5 13.4 -14.8 12.1 -14.8 10.4 C-14.8 8.4 -11.8 4.4 -11.8 4.4 Z"
+                d="M254.5 96.5 C254.5 96.5 258.5 101.8 258.5 104.5 C258.5 106.7 256.7 108.5 254.5 108.5 C252.3 108.5 250.5 106.7 250.5 104.5 C250.5 101.8 254.5 96.5 254.5 96.5 Z"
                 fill="var(--dd-white)"
                 stroke="none"
               />
               <path
-                d="M-11.8 4.4 C-11.8 4.4 -8.8 8.4 -8.8 10.4 C-8.8 12.1 -10.1 13.4 -11.8 13.4 C-13.5 13.4 -14.8 12.1 -14.8 10.4 C-14.8 8.4 -11.8 4.4 -11.8 4.4 Z"
+                d="M254.5 96.5 C254.5 96.5 258.5 101.8 258.5 104.5 C258.5 106.7 256.7 108.5 254.5 108.5 C252.3 108.5 250.5 106.7 250.5 104.5 C250.5 101.8 254.5 96.5 254.5 96.5 Z"
                 fill="var(--dd-pack-500)"
                 opacity="0.58"
                 stroke="none"
               />
               <path
-                d="M-11.8 4.4 C-11.8 4.4 -8.8 8.4 -8.8 10.4 C-8.8 12.1 -10.1 13.4 -11.8 13.4 C-13.5 13.4 -14.8 12.1 -14.8 10.4 C-14.8 8.4 -11.8 4.4 -11.8 4.4 Z"
+                d="M254.5 96.5 C254.5 96.5 258.5 101.8 258.5 104.5 C258.5 106.7 256.7 108.5 254.5 108.5 C252.3 108.5 250.5 106.7 250.5 104.5 C250.5 101.8 254.5 96.5 254.5 96.5 Z"
                 fill="none"
                 stroke="var(--dd-canopy-900)"
-                strokeWidth="1.5"
+                strokeWidth="2.1"
               />
-              <ellipse cx="-12.7" cy="9.8" rx="0.85" ry="1.55" transform="rotate(-14 -12.7 9.8)" fill="var(--dd-white)" opacity="0.92" stroke="none" />
+              <ellipse cx="253.3" cy="103.8" rx="1.1" ry="2" transform="rotate(-14 253.3 103.8)" fill="var(--dd-white)" opacity="0.92" stroke="none" />
             </g>
 
-            <path d="M-23.5 1.8 C-17 -3 17 -3 23.5 1.8 C17 5.4 -17 5.4 -23.5 1.8 Z" fill="var(--dd-medal-bronze)" />
-            <path d="M-13.2 -0.2 L-10.2 -13.2 C-8.4 -16.4 -4 -13.6 0 -13.6 C4 -13.6 8.4 -16.4 10.2 -13.2 L13.2 -0.2 Z" fill="var(--dd-twig-600)" />
-            <path d="M-7.2 -11.4 C-4.8 -13.4 -1.2 -12.6 2 -12.2" stroke="var(--dd-white)" strokeWidth="1.9" opacity="0.28" />
-            <path d="M-6.4 -10.8 L-7.0 -5.6 M6.4 -10.8 L7.0 -5.6" stroke="var(--dd-canopy-900)" strokeWidth="1.6" opacity="0.48" />
-            <path d="M-12.5 -3.8 L12.5 -3.8 L13.2 -0.2 L-13.2 -0.2 Z" fill="var(--dd-rock-700)" strokeWidth="1.8" />
+            {/* Explorer pinched fedora hat */}
+            <path d="M233 89 C248 80 308 80 325 89 C308 97 248 97 233 89 Z" fill="var(--dd-medal-bronze)" strokeWidth="3.4" />
+            <path d="M253 85 L259 60 C261 56 270 60 278 60 C286 60 295 56 297 60 L303 85 Z" fill="var(--dd-twig-600)" strokeWidth="3.4" />
+            <path d="M265 62 C270 60 276 61 282 61" stroke="var(--dd-white)" strokeWidth="2.4" opacity="0.28" />
+            <path d="M266 64 L265 74 M290 64 L291 74" stroke="var(--dd-canopy-900)" strokeWidth="2.2" opacity="0.45" />
+            <path d="M254.5 77.5 L301.5 77.5 L303 85 L253 85 Z" fill="var(--dd-rock-700)" strokeWidth="2.8" />
           </g>
-        </g>
 
-        {/* Lush layered foreground fern-bush */}
-        <g className="dd-sp-bush">
-          <g transform="translate(218 162)">
-            <path d="M-40 24 C-42 6 -28 -5 -12 4 L-12 24 Z" fill="var(--dd-ranger-500)" />
-            <path d="M40 24 C42 7 28 -4 12 5 L12 24 Z" fill="var(--dd-ranger-500)" />
-            <path d="M-16 24 C-32 16 -44 6 -50 -8 C-35 -2 -24 10 -16 24 Z" fill="var(--dd-fern-400)" />
-            <path d="M18 24 C32 14 44 6 54 -4 C46 10 34 18 18 24 Z" fill="var(--dd-fern-400)" />
-            <path d="M-35 24 C-35 4 -14 -3 0 2 C14 -3 35 4 35 24 Z" fill="var(--dd-fern-400)" />
-            <path d="M-19 12 C-13 8 -7 9 -5 14" stroke="var(--dd-fern-200)" strokeWidth="2.4" />
-            <path d="M8 13 C14 9 20 10 23 15" stroke="var(--dd-fern-200)" strokeWidth="2.4" />
-            <path d="M-40 0 L-22 18 M44 8 L24 19" stroke="var(--dd-canopy-700)" strokeWidth="1.5" opacity="0.55" />
-            <ellipse cx="-12.5" cy="1.2" rx="4.4" ry="3.3" fill="var(--dd-mood-thu)" strokeWidth="2" />
-            <ellipse cx="11.5" cy="1.4" rx="4.4" ry="3.3" fill="var(--dd-mood-thu)" strokeWidth="2" />
-          </g>
-        </g>
+          {/* Rounded emerald bush behind the feathery fronds */}
+          <path d="M206 192 C202 156 226 138 264 140 C296 132 336 142 356 170 L356 192 Z" fill="var(--dd-ranger-500)" strokeWidth="3.6" />
+          <path d="M214 192 C214 162 238 147 268 150 C296 144 328 154 342 178 L342 192 Z" fill="var(--dd-fern-400)" strokeWidth="3" />
 
-        {/* Left foreground tropical fern fan */}
-        <g className="dd-sp-fern">
-          <g fill="var(--dd-ranger-500)">
-            <path d="M48 186 C36 174 28 162 28 146 C42 154 48 168 48 186 Z" />
-            <path d="M48 186 C56 170 66 158 80 150 C74 166 64 178 48 186 Z" />
+          {/* Ranger's hands gripping the top edge of the bush/ferns */}
+          <g className="dd-sp-ranger">
+            <ellipse cx="257" cy="143" rx="8.2" ry="6" fill="var(--dd-mood-thu)" strokeWidth="3.2" />
+            <ellipse cx="299" cy="143" rx="8.2" ry="6" fill="var(--dd-mood-thu)" strokeWidth="3.2" />
           </g>
-          <g fill="var(--dd-fern-400)">
-            <path d="M48 186 C34 174 24 160 20 142 C36 150 44 166 48 186 Z" />
-            <path d="M48 186 C46 168 48 150 56 134 C62 152 58 170 48 186 Z" />
-            <path d="M48 186 C58 170 70 158 88 152 C80 168 66 180 48 186 Z" />
-            <path d="M48 186 C62 180 78 178 94 182 C80 188 64 189 48 186 Z" />
-            <path d="M48 186 C34 182 18 180 4 182 C16 188 32 189 48 186 Z" />
+
+          {/* Tall upright feathery pinnate fern frond on the far right */}
+          <g className="dd-sp-frond-tall" strokeWidth="2.1">
+            {TALL_FROND.leaflets.map((leaf) => (
+              <path key={leaf.key} d={leaf.d} fill="var(--dd-fern-400)" />
+            ))}
+            <path d={TALL_FROND.spine} fill="none" stroke="var(--dd-canopy-900)" strokeWidth="2.5" />
           </g>
-          <g stroke="var(--dd-canopy-700)" strokeWidth="1.5" opacity="0.6">
-            <path d="M48 184 L24 146 M48 184 L55 140 M48 184 L84 156" />
+
+          {/* Sweeping foreground feathery pinnate fern frond across the bush */}
+          <g className="dd-sp-frond-front" strokeWidth="2.1">
+            {FRONT_FROND.leaflets.map((leaf) => (
+              <path key={leaf.key} d={leaf.d} fill="var(--dd-fern-400)" />
+            ))}
+            <path d={FRONT_FROND.spine} fill="none" stroke="var(--dd-canopy-900)" strokeWidth="2.5" />
           </g>
         </g>
       </g>
+
+      {/* Crisp Sticker Park frame border */}
+      <rect
+        x="3"
+        y="3"
+        width="374"
+        height="184"
+        rx="16"
+        fill="none"
+        stroke="var(--dd-board-frame)"
+        strokeWidth="3.2"
+      />
     </svg>
   );
 }

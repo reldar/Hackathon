@@ -1526,6 +1526,8 @@ export interface DinoDrawOptions {
   readonly walkFrame?: 0 | 1;
   /** Hollow outlined silhouette used on the dino's next patrol tile (BG §9.4). */
   readonly hollowOutline?: boolean;
+  /** Optional smooth rotation in radians while walking vertically (returns to 0 when still). */
+  readonly rotationRad?: number;
 }
 
 /**
@@ -1587,6 +1589,7 @@ export function drawTrex(
     ghost = false,
     walkFrame = 0,
     hollowOutline = false,
+    rotationRad = 0,
   } = options;
 
   const breathScale =
@@ -1595,6 +1598,8 @@ export function drawTrex(
       : 1;
   const squashY = 1 - Math.max(0, Math.min(1, squash)) * 0.1;
   const squashX = 1 + Math.max(0, Math.min(1, squash)) * 0.08;
+  const rot = !reducedMotion && !hollowOutline && Number.isFinite(rotationRad) ? rotationRad : 0;
+  const rotAmt = Math.min(1, Math.abs(rot) / (Math.PI / 2));
 
   ctx.save();
 
@@ -1608,59 +1613,70 @@ export function drawTrex(
     return;
   }
 
-  // Ground sticker shadow anchored cleanly beneath both stomping feet
+  // Ground sticker shadow anchored cleanly beneath both stomping feet (tightens slightly when rotated)
   ctx.beginPath();
-  ctx.ellipse(cx - 1.0 * s, cy + 19.0 * s, 16.5 * s, 3.0 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    cx - (1.0 - rotAmt) * s,
+    cy + (19.0 - rotAmt * 3.5) * s,
+    (16.5 - rotAmt * 3.5) * s,
+    (3.0 + rotAmt * 1.4) * s,
+    0,
+    0,
+    Math.PI * 2,
+  );
   ctx.fillStyle = stickerShadowColor();
   ctx.fill();
 
   ctx.translate(cx, cy);
+  if (rot !== 0) {
+    ctx.rotate(rot);
+  }
   ctx.scale(breathScale * squashX, breathScale * squashY);
 
-  const isHorizontal = facing === 'L' || facing === 'R';
+  // Unified single Big Rex silhouette across all 4 directions:
+  // faces L/R normally, rotates cleanly while walking vertically, and returns to upright normal when still.
   const flipX = facing === 'L' ? -1 : 1;
   const stride = state === 'patrol' ? (walkFrame === 0 ? 2.6 : -2.6) : 0;
 
-  if (isHorizontal) {
-    // Map refined 128×128 artboard coordinates cleanly onto centered 48×48 tile space
-    const k = 0.365 * s;
-    const tx = (u: number) => (u - 64) * k;
-    const ty = (v: number) => (v - 66) * k;
-    const isChomp = state === 'chomp';
-    const isAlert = state === 'alert';
-    const jawDrop = isChomp ? 7.5 : 0;
+  // Map refined 128×128 artboard coordinates cleanly onto centered 48×48 tile space
+  const k = 0.365 * s;
+  const tx = (u: number) => (u - 64) * k;
+  const ty = (v: number) => (v - 66) * k;
+  const isChomp = state === 'chomp';
+  const isAlert = state === 'alert';
+  const jawDrop = isChomp ? 7.5 : 0;
 
-    // Unified continuous T-Rex silhouette: sweeping tail -> back -> arched neck -> boxy snout -> jaw -> chest
-    const traceBodySilhouette = () => {
-      ctx.beginPath();
-      ctx.moveTo(tx(7), ty(69));
-      ctx.quadraticCurveTo(tx(24), ty(70), tx(39), ty(60));
-      ctx.bezierCurveTo(tx(46), ty(54), tx(55), ty(50), tx(63), ty(47));
-      ctx.bezierCurveTo(tx(66), ty(40), tx(67), ty(31), tx(69), ty(21));
-      ctx.bezierCurveTo(tx(71), ty(13), tx(78), ty(10), tx(88), ty(10));
-      ctx.lineTo(tx(110), ty(11));
-      ctx.bezierCurveTo(tx(118), ty(12), tx(121), ty(17), tx(120), ty(28));
-      ctx.lineTo(tx(84), ty(33));
-      ctx.lineTo(tx(113), ty(40.5 + jawDrop));
-      ctx.bezierCurveTo(
-        tx(111),
-        ty(47 + jawDrop * 0.8),
-        tx(104),
-        ty(50 + jawDrop * 0.55),
-        tx(94),
-        ty(49 + jawDrop * 0.35),
-      );
-      ctx.lineTo(tx(82), ty(49));
-      ctx.bezierCurveTo(tx(77), ty(53), tx(76), ty(57), tx(79), ty(62));
-      ctx.bezierCurveTo(tx(85), ty(71), tx(81), ty(85), tx(63), ty(91));
-      ctx.bezierCurveTo(tx(39), ty(97), tx(19), ty(86), tx(7), ty(69));
-      ctx.closePath();
-    };
+  // Unified continuous T-Rex silhouette: sweeping tail -> back -> arched neck -> boxy snout -> jaw -> chest
+  const traceBodySilhouette = () => {
+    ctx.beginPath();
+    ctx.moveTo(tx(7), ty(69));
+    ctx.quadraticCurveTo(tx(24), ty(70), tx(39), ty(60));
+    ctx.bezierCurveTo(tx(46), ty(54), tx(55), ty(50), tx(63), ty(47));
+    ctx.bezierCurveTo(tx(66), ty(40), tx(67), ty(31), tx(69), ty(21));
+    ctx.bezierCurveTo(tx(71), ty(13), tx(78), ty(10), tx(88), ty(10));
+    ctx.lineTo(tx(110), ty(11));
+    ctx.bezierCurveTo(tx(118), ty(12), tx(121), ty(17), tx(120), ty(28));
+    ctx.lineTo(tx(84), ty(33));
+    ctx.lineTo(tx(113), ty(40.5 + jawDrop));
+    ctx.bezierCurveTo(
+      tx(111),
+      ty(47 + jawDrop * 0.8),
+      tx(104),
+      ty(50 + jawDrop * 0.55),
+      tx(94),
+      ty(49 + jawDrop * 0.35),
+    );
+    ctx.lineTo(tx(82), ty(49));
+    ctx.bezierCurveTo(tx(77), ty(53), tx(76), ty(57), tx(79), ty(62));
+    ctx.bezierCurveTo(tx(85), ty(71), tx(81), ty(85), tx(63), ty(91));
+    ctx.bezierCurveTo(tx(39), ty(97), tx(19), ty(86), tx(7), ty(69));
+    ctx.closePath();
+  };
 
-    ctx.save();
-    ctx.scale(flipX, 1);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+  ctx.save();
+  ctx.scale(flipX, 1);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
 
     // 1. Back hind leg (`escape-700` shaded terracotta) stepped cleanly behind foreground thigh (no muddled tangent)
     const bs = -stride;
@@ -1910,153 +1926,6 @@ export function drawTrex(
     ctx.lineWidth = 4.8 * k;
     ctx.lineCap = 'round';
     ctx.stroke();
-  } else {
-    // --- Vertical 3/4 view (U / D) — unified boxy snout, dorsal stripes, sharp fangs & brows ---
-    const facingDown = facing === 'D';
-    const snoutDir = facingDown ? 1 : -1;
-
-    // Sweeping tapering tail protruding opposite snout with dorsal stripe
-    ctx.beginPath();
-    ctx.moveTo(-5.0 * s, -snoutDir * 8.5 * s);
-    ctx.quadraticCurveTo(0, -snoutDir * 23.0 * s, 5.0 * s, -snoutDir * 8.5 * s);
-    ctx.closePath();
-    ctx.fillStyle = color.rex500;
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = color.escape700;
-    ctx.fillRect(-5.0 * s, -snoutDir * 16.5 * s, 10.0 * s, snoutDir * 3.2 * s);
-    ctx.restore();
-    ctx.beginPath();
-    ctx.moveTo(-5.0 * s, -snoutDir * 8.5 * s);
-    ctx.quadraticCurveTo(0, -snoutDir * 23.0 * s, 5.0 * s, -snoutDir * 8.5 * s);
-    ctx.closePath();
-    applyStickerStroke(ctx, tile, ghost);
-    ctx.stroke();
-
-    // Heavy body with sand-50 belly (facing down) or dorsal stripe (facing up)
-    ctx.beginPath();
-    ctx.ellipse(0, -snoutDir * 1 * s, 15.6 * s, 13.6 * s, 0, 0, Math.PI * 2);
-    ctx.fillStyle = color.rex500;
-    ctx.fill();
-
-    ctx.save();
-    ctx.clip();
-    if (facingDown) {
-      ctx.beginPath();
-      ctx.ellipse(0, 7.2 * s, 8.0 * s, 6.2 * s, 0, 0, Math.PI * 2);
-      ctx.fillStyle = color.sand50;
-      ctx.fill();
-    } else {
-      ctx.fillStyle = color.escape700;
-      ctx.fillRect(-9.5 * s, -2.0 * s, 19.0 * s, 3.0 * s);
-      ctx.fillRect(-7.5 * s, 3.8 * s, 15.0 * s, 2.8 * s);
-    }
-    ctx.restore();
-
-    ctx.beginPath();
-    ctx.ellipse(0, -snoutDir * 1 * s, 15.6 * s, 13.6 * s, 0, 0, Math.PI * 2);
-    applyStickerStroke(ctx, tile, ghost);
-    ctx.stroke();
-
-    // Iconic tiny side arms matching the side-profile stroke weight
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(side * 12.2 * s, snoutDir * 1.4 * s);
-      ctx.lineTo(side * 17.0 * s, snoutDir * 4.4 * s);
-      ctx.strokeStyle = color.canopy900;
-      ctx.lineWidth = 4.2 * s;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(side * 12.2 * s, snoutDir * 1.4 * s);
-      ctx.lineTo(side * 17.0 * s, snoutDir * 4.4 * s);
-      ctx.strokeStyle = color.escape500;
-      ctx.lineWidth = 1.8 * s;
-      ctx.stroke();
-    }
-
-    // Boxier theropod head/snout protruding toward facing direction
-    const headY = facingDown ? -3.8 * s : -13.2 * s;
-    const headH = state === 'chomp' ? 19.6 * s : 17.2 * s;
-    roundedRectPath(ctx, -12.6 * s, headY, 25.2 * s, headH, 6.2 * s);
-    ctx.fillStyle = color.rex500;
-    ctx.fill();
-
-    // Top-left 25% white highlight
-    ctx.beginPath();
-    ctx.ellipse(-4.2 * s, headY + 4.8 * s, 6.2 * s, 2.5 * s, -0.2, 0, Math.PI * 2);
-    ctx.fillStyle = stickerHighlightColor();
-    ctx.fill();
-
-    roundedRectPath(ctx, -12.6 * s, headY, 25.2 * s, headH, 6.2 * s);
-    applyStickerStroke(ctx, tile, ghost);
-    ctx.stroke();
-
-    // Bold upright eyes + fierce angled brows
-    const eyeY = facingDown ? headY + 6.0 * s : headY + 10.6 * s;
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.arc(side * 5.8 * s, eyeY, 3.3 * s, 0, Math.PI * 2);
-      ctx.fillStyle = color.white;
-      ctx.fill();
-      applyStickerStroke(ctx, tile, ghost, color.canopy900, 0.75);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(side * 5.8 * s, eyeY + snoutDir * 0.9 * s, 1.75 * s, 0, Math.PI * 2);
-      ctx.fillStyle = color.canopy900;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(side * 5.3 * s, eyeY + snoutDir * 0.3 * s - 0.5 * s, 0.6 * s, 0, Math.PI * 2);
-      ctx.fillStyle = color.white;
-      ctx.fill();
-
-      // Fierce brow angled inward
-      ctx.beginPath();
-      ctx.moveTo(side * 9.6 * s, eyeY - 3.6 * s);
-      ctx.lineTo(side * 2.0 * s, eyeY - 1.8 * s);
-      ctx.strokeStyle = color.canopy900;
-      ctx.lineWidth = 2.3 * s;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-    }
-
-    // Nostrils + visible white fangs on front snout when facing down
-    const tipY = facingDown ? headY + headH - 4.0 * s : headY + 4.0 * s;
-    if (facingDown) {
-      // Snout nostrils
-      ctx.fillStyle = color.canopy900;
-      ctx.beginPath();
-      ctx.arc(-3.6 * s, tipY - 2.6 * s, 1.3 * s, 0, Math.PI * 2);
-      ctx.arc(3.6 * s, tipY - 2.6 * s, 1.3 * s, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Dark maroon mouth band + white triangular fangs
-      const mouthH = state === 'chomp' ? 5.8 * s : 3.4 * s;
-      roundedRectPath(ctx, -7.2 * s, tipY - 0.6 * s, 14.4 * s, mouthH, 1.8 * s);
-      ctx.fillStyle = color.chomp700;
-      ctx.fill();
-      ctx.fillStyle = hexToRgba(color.canopy900, 0.45);
-      ctx.fill();
-      ctx.fillStyle = color.white;
-      for (const fx of [-4.6, 1.2]) {
-        ctx.beginPath();
-        ctx.moveTo(fx * s, tipY - 0.4 * s);
-        ctx.lineTo((fx + 1.7) * s, tipY + mouthH * 0.8);
-        ctx.lineTo((fx + 3.4) * s, tipY - 0.4 * s);
-        ctx.closePath();
-        ctx.fill();
-      }
-    } else {
-      ctx.fillStyle = color.canopy900;
-      ctx.beginPath();
-      ctx.arc(-3.4 * s, tipY, 1.4 * s, 0, Math.PI * 2);
-      ctx.arc(3.4 * s, tipY, 1.4 * s, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
 
   ctx.restore();
 

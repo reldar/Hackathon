@@ -206,6 +206,25 @@ export function computePlaybackFrame(
 
     if (local < scale(dinosEnd)) {
       const t = (local - scale(twigEnd)) / (scale(dinosEnd) - scale(twigEnd));
+      // Smooth rotation envelope: turns into vertical travel (0 -> 1) and rotates back upright (1 -> 0) as it lands.
+      const rotEnv =
+        t <= 0 || t >= 1
+          ? 0
+          : t < 0.2
+            ? easeOut(t / 0.2)
+            : t > 0.78
+              ? easeOut((1 - t) / 0.22)
+              : 1;
+      const verticalTiltRad = (24 * Math.PI) / 180;
+      const dinoWalkRotationById = Object.fromEntries(
+        trace.dinosAfter.map((d, i) => {
+          const prev = trace.dinosBefore[i]!.pos;
+          const dx = d.pos.x - prev.x;
+          const dy = d.pos.y - prev.y;
+          const targetRad = dx === 0 && dy !== 0 ? (dy < 0 ? -verticalTiltRad : verticalTiltRad) : 0;
+          return [d.id, targetRad * rotEnv] as const;
+        }),
+      );
       return {
         state: stateAt(trace, trace.dinosAfter, trace.playerAfter),
         effects: {
@@ -215,6 +234,7 @@ export function computePlaybackFrame(
             trace.dinosAfter.map((d, i) => [d.id, lerpCoord(trace.dinosBefore[i]!.pos, d.pos, easeOut(t))]),
           ),
           dinoWalkFrameById: Object.fromEntries(trace.dinosAfter.map((d) => [d.id, t < 0.5 ? 0 : 1] as const)),
+          dinoWalkRotationById,
           dinoSquashById: Object.fromEntries(
             trace.dinosAfter.filter((d) => d.kind === 'trex').map((d) => [d.id, t > 0.85 ? 1 - t : 0]),
           ),

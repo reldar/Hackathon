@@ -149,6 +149,8 @@ export interface BoardRenderEffects {
   readonly dinoStateById?: Readonly<Record<string, DinoVisualState>>;
   /** 2-frame walk toggle keyed by dinosaur ID. */
   readonly dinoWalkFrameById?: Readonly<Record<string, 0 | 1>>;
+  /** Smooth rotation angle in radians while a dinosaur walks vertically (returns to 0 when still). */
+  readonly dinoWalkRotationById?: Readonly<Record<string, number>>;
   /** Expanding concentric `amber-400` rings centered on a snapped twig tile. */
   readonly twigRing?: TwigRingEffect | null;
   /** IDs of dinosaurs displaying the `amber-400` `!` alert badge. */
@@ -1090,6 +1092,7 @@ function drawDinoSprite(
     idleTimeMs: isPreviewDimmed ? undefined : effects?.idleTimeMs,
     reducedMotion: reducedMotion || isPreviewDimmed,
     walkFrame: effects?.dinoWalkFrameById?.[dino.id] ?? 0,
+    rotationRad: reducedMotion || isPreviewDimmed ? 0 : (effects?.dinoWalkRotationById?.[dino.id] ?? 0),
   };
 
   if (dino.kind === 'trex') {

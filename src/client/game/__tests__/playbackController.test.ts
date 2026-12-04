@@ -234,4 +234,49 @@ describe('checkpoint replay (fastThroughStep)', () => {
     expect(steps.at(-1)).toBe(5);
     vi.unstubAllGlobals();
   });
+
+  it('rotates a vertically walking Big Rex toward travel direction and returns upright when still', () => {
+    const verticalLevel: LevelDefinition = {
+      ...level,
+      dinos: [
+        {
+          id: 'rex-v',
+          kind: 'trex',
+          name: 'Big Rex',
+          patrol: [{ x: 6, y: 2 }, { x: 6, y: 1 }, { x: 6, y: 2 }],
+          initialFacing: 'U',
+        },
+        {
+          id: 'rex-h',
+          kind: 'trex',
+          name: 'Big Rex',
+          patrol: [{ x: 4, y: 0 }, { x: 5, y: 0 }],
+          initialFacing: 'R',
+        },
+      ],
+    };
+    const init = createInitialState(verticalLevel);
+    const result = simulateRun(verticalLevel, ['HIDE', 'HIDE']);
+
+    // Step 1: rex-v walks Up (6,2 -> 6,1); rex-h walks Right (4,0 -> 5,0)
+    const tiltRad = (24 * Math.PI) / 180;
+    const midWalkUp = computePlaybackFrame(verticalLevel, init, result, 280, timing);
+    expect(midWalkUp.phase).toBe('dinos');
+    expect(midWalkUp.effects.dinoWalkRotationById?.['rex-v']).toBeCloseTo(-tiltRad, 5);
+    expect(midWalkUp.effects.dinoWalkRotationById?.['rex-h']).toBe(0);
+
+    // After landing (check phase): returns upright (no walk rotation)
+    const landed = computePlaybackFrame(verticalLevel, init, result, 380, timing);
+    expect(landed.phase).toBe('check');
+    expect(landed.effects.dinoWalkRotationById).toBeUndefined();
+
+    // Step 2: rex-v walks Down (6,1 -> 6,2)
+    const midWalkDown = computePlaybackFrame(verticalLevel, init, result, motion.stepMs + 280, timing);
+    expect(midWalkDown.phase).toBe('dinos');
+    expect(midWalkDown.effects.dinoWalkRotationById?.['rex-v']).toBeCloseTo(tiltRad, 5);
+
+    // Under reduced motion: never rotates
+    const reduced = computePlaybackFrame(verticalLevel, init, result, 280, { stepMs: motion.stepMs, reducedMotion: true });
+    expect(reduced.effects.dinoWalkRotationById).toBeUndefined();
+  });
 });
