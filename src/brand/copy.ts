@@ -60,7 +60,6 @@ export const MICROCOPY = {
   fenceBlocked: "That's the fence. Stay in the park.",
   hideOffFernTooltip: 'Hide/Wait only hides you on a fern.',
   clearAllButton: 'Clear all',
-  deleteLastMoveButton: 'Delete last',
   selectStepsButton: 'Select',
   cancelButton: 'Cancel',
   selectStepsHint: 'Tap the steps you want to delete.',
