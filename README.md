@@ -1,6 +1,6 @@
-# Dino Dash
+# Twig & Fang
 
-Dino Dash is a daily stealth puzzle where you plan a 14-step escape from a dinosaur park, press Run, and watch it work, or watch yourself get eaten.
+Twig & Fang is a daily stealth puzzle where you plan a 14-step escape from a dinosaur park, press Run, and watch it work, or watch yourself get eaten.
 
 **Plan it. Run it. Don't get eaten.**
 
@@ -45,7 +45,7 @@ Client and server execute the exact same pure simulation module (`src/shared/sim
 - **Spoiler-free share card:** One tap posts a server-verified two-line summary to the post comments (with automatic copy-to-clipboard fallback if commenting is restricted). Zero moves, coordinates, or routes appear in the output:
 
 ```text
-🦖 Dino Dash #014 · 11 steps · eaten 3×
+🦖 Twig & Fang #014 · 11 steps · eaten 3×
 🟥🟥🟥🟩 · par 11 · 🦶 5
 ```
 
@@ -74,7 +74,7 @@ Client and server execute the exact same pure simulation module (`src/shared/sim
 
 ## Architecture
 
-Dino Dash runs on **Devvit Web 0.15.6** as a tall Interactive Post (`devvit.json`) with zero external runtime CDN requests.
+Twig & Fang runs on **Devvit Web 0.15.6** as a tall Interactive Post (`devvit.json`) with zero external runtime CDN requests.
 
 - **Client (`src/client/`):** React 19 + TypeScript + Vite 8.
   - **Sticker Park renderer (`src/client/renderer/boardRenderer.ts`, `sprites.ts`):** Canvas 2D flat-vector renderer using design tokens from `src/brand/tokens.ts`, 2 px scaled `#10291F` outlines, grayscale-safe vision patterns (hatch for Big Rex, dots for Dot), ghost preview layer, and heatmap overlay.
@@ -146,7 +146,7 @@ To upload a private build for hackathon judging:
 npm run upload:private
 ```
 
-> **Hackathon judging note:** Do **not** submit Dino Dash to Public App Review during judging. Keep the app uploaded privately on Devvit and demo it via a live Interactive Post in a public test subreddit (under 200 members recommended) so judges can play immediately.
+> **Hackathon judging note:** Do **not** submit Twig & Fang to Public App Review during judging. Keep the app uploaded privately on Devvit and demo it via a live Interactive Post in a public test subreddit (under 200 members recommended) so judges can play immediately.
 
 ## Credits and Licensing
 

@@ -22,7 +22,7 @@ describe('formatShareComment', () => {
     });
 
     expect(out).toBe(
-      '🦖 Dino Dash #014 · 11 steps · eaten 3×\n🟥🟥🟥🟩 · par 11 · 🦶 5',
+      '🦖 Twig & Fang #014 · 11 steps · eaten 3×\n🟥🟥🟥🟩 · par 11 · 🦶 5',
     );
     expect(hasShareSpoilers(out)).toBe(false);
   });
@@ -37,7 +37,7 @@ describe('formatShareComment', () => {
     });
 
     expect(out).toBe(
-      '🦖 Dino Dash #014 · 13 steps · eaten 0× 😎\n🟩 · par 11',
+      '🦖 Twig & Fang #014 · 13 steps · eaten 0× 😎\n🟩 · par 11',
     );
     expect(hasShareSpoilers(out)).toBe(false);
   });
@@ -51,7 +51,7 @@ describe('formatShareComment', () => {
     });
 
     expect(out).toBe(
-      '🦖 Dino Dash #014 · not yet · eaten 7×\n🟥🟥🟥🟥🟥🟥🟥 · par 11',
+      '🦖 Twig & Fang #014 · not yet · eaten 7×\n🟥🟥🟥🟥🟥🟥🟥 · par 11',
     );
     expect(hasShareSpoilers(out)).toBe(false);
   });
@@ -65,7 +65,7 @@ describe('formatShareComment', () => {
       catches: 0,
     });
 
-    expect(out).toBe('🦖 Dino Dash #001 · 1 step · eaten 0× 😎\n🟩 · par 8');
+    expect(out).toBe('🦖 Twig & Fang #001 · 1 step · eaten 0× 😎\n🟩 · par 8');
   });
 
   it('zero-pads park numbers to three digits (#001, #014, #120)', () => {
@@ -91,9 +91,9 @@ describe('formatShareComment', () => {
       catches: 2,
     });
 
-    expect(p1.split('\n')[0]).toContain('Dino Dash #001');
-    expect(p14.split('\n')[0]).toContain('Dino Dash #014');
-    expect(p120.split('\n')[0]).toContain('Dino Dash #120');
+    expect(p1.split('\n')[0]).toContain('Twig & Fang #001');
+    expect(p14.split('\n')[0]).toContain('Twig & Fang #014');
+    expect(p120.split('\n')[0]).toContain('Twig & Fang #120');
   });
 
   it('omits streak segment cleanly when streak is 0, undefined, or null', () => {
@@ -121,7 +121,7 @@ describe('formatShareComment', () => {
       streak: null,
     });
 
-    const expected = '🦖 Dino Dash #007 · 10 steps · eaten 1×\n🟥🟩 · par 10';
+    const expected = '🦖 Twig & Fang #007 · 10 steps · eaten 1×\n🟥🟩 · par 10';
     expect(withZero).toBe(expected);
     expect(withUndefined).toBe(expected);
     expect(withNull).toBe(expected);
@@ -220,7 +220,7 @@ describe('formatShareFromProgress', () => {
 
     const out = formatShareFromProgress(14, 11, progress);
     expect(out).toBe(
-      '🦖 Dino Dash #014 · 11 steps · eaten 3×\n🟥🟥🟥🟩 · par 11 · 🦶 5',
+      '🦖 Twig & Fang #014 · 11 steps · eaten 3×\n🟥🟥🟥🟩 · par 11 · 🦶 5',
     );
     expect(hasShareSpoilers(out)).toBe(false);
   });

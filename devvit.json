@@ -1,12 +1,14 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "dino-dash",
+  "name": "twig-and-fang",
   "permissions": {
     "redis": true,
     "reddit": {
       "enable": true,
       "scope": "user",
-      "asUser": ["SUBMIT_COMMENT"]
+      "asUser": [
+        "SUBMIT_COMMENT"
+      ]
     }
   },
   "post": {
@@ -25,8 +27,8 @@
   "menu": {
     "items": [
       {
-        "label": "Post today's Dino Dash park",
-        "description": "Create an interactive Dino Dash daily puzzle post in this subreddit",
+        "label": "Post today's Twig & Fang park",
+        "description": "Create an interactive Twig & Fang daily puzzle post in this subreddit",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
@@ -39,5 +41,8 @@
   "scripts": {
     "dev": "vite build --watch",
     "build": "vite build"
+  },
+  "dev": {
+    "subreddit": "twig_and_fang_dev"
   }
 }

@@ -1,10 +1,10 @@
 {
-  "name": "dino-dash",
-  "version": "0.1.0",
+  "name": "twig-and-fang",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "license": "BSD-3-Clause",
-  "description": "Dino Dash — daily stealth puzzle Interactive Post built on Devvit Web",
+  "description": "Twig & Fang — daily stealth puzzle Interactive Post built on Devvit Web",
   "engines": {
     "node": ">=20.19.0"
   },

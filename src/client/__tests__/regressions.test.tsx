@@ -431,7 +431,7 @@ describe('Regression suite for diagnosed runtime & UI bugs', () => {
           posted: false,
           canPostComment: false,
           useClipboardFallback: true,
-          shareText: '🦖 Dino Dash #001 · 6 steps · eaten 0× 😎\n🟩 · par 6',
+          shareText: '🦖 Twig & Fang #001 · 6 steps · eaten 0× 😎\n🟩 · par 6',
         }),
       })),
     );

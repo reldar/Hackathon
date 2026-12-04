@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" fill="none" role="img" aria-labelledby="dd-thumb-title">
-  <title id="dd-thumb-title">Dino Dash: stacked Dash Print mark and wordmark over a Sticker Park scene with ferns, sculpted boulder, helipad, Big Rex resting his tiny arm on the rock, and an explorer ranger sweating nervously behind a fern bush.</title>
+  <title id="dd-thumb-title">Twig &amp; Fang: stacked Dash Print mark and wordmark over a Sticker Park scene with ferns, sculpted boulder, helipad, Big Rex resting his tiny arm on the rock, and an explorer ranger sweating nervously behind a fern bush.</title>
   <defs>
     <clipPath id="dd-th-rex-clip">
       <path d="M84 128 C84 100 90 72 103 59 C112 50 124 47 136 47 L166 49 C177 50 182 57 180 71 L136 77 L173 86 C171 95 162 99 149 98 L135 98 C131 103 130 109 133 116 L134 128 Z" />
@@ -169,26 +169,26 @@
     </g>
   </g>
 
-  <!-- DINO DASH wordmark (Lilita One, +2% tracking, hard 4px offset sticker shadow on sand) -->
+  <!-- TWIG & FANG wordmark (Lilita One, +2% tracking, hard 4px offset sticker shadow on sand) -->
   <text
     x="600"
-    y="338"
+    y="336"
     text-anchor="middle"
     fill="#E2CD98"
     font-family="'Lilita One', 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif"
-    font-size="116"
+    font-size="108"
     font-weight="400"
     letter-spacing="0.02em"
     transform="translate(0 6)"
-  >DINO DASH</text>
+  >TWIG &amp; FANG</text>
   <text
     x="600"
-    y="338"
+    y="336"
     text-anchor="middle"
     fill="#10291F"
     font-family="'Lilita One', 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif"
-    font-size="116"
+    font-size="108"
     font-weight="400"
     letter-spacing="0.02em"
-  >DINO DASH</text>
+  >TWIG &amp; FANG</text>
 </svg>

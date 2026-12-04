@@ -70,7 +70,7 @@ function buildAttemptRow(input: ShareCommentInput, catches: number): string {
  * (BRANDGUIDELINE §15.2):
  *
  * ```text
- * 🦖 Dino Dash #014 · 11 steps · eaten 3×
+ * 🦖 Twig & Fang #014 · 11 steps · eaten 3×
  * 🟥🟥🟥🟩 · par 11 · 🦶 5
  * ```
  */
@@ -94,7 +94,7 @@ export function formatShareComment(input: ShareCommentInput): string {
       : `eaten ${catches}${MULTIPLICATION_SIGN}`;
 
   const line1 = [
-    `🦖 Dino Dash #${parkId}`,
+    `🦖 Twig & Fang #${parkId}`,
     resultPart,
     catchesPart,
   ].join(SHARE_SEPARATOR);

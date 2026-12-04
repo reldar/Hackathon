@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" fill="none" role="img" aria-labelledby="dd-video-end-label">
-  <title id="dd-video-end-label">Dino Dash video end card: reversed logo lockup, Play on Reddit headline, and Interactive Post callout on a Canopy 900 dark frame.</title>
+  <title id="dd-video-end-label">Twig &amp; Fang video end card: reversed logo lockup, Play on Reddit headline, and Interactive Post callout on a Canopy 900 dark frame.</title>
 
   <!-- Canopy 900 dark background -->
   <rect width="1920" height="1080" fill="#10291F" />
@@ -18,7 +18,7 @@
   </g>
 
   <!-- Reversed Horizontal Logo Lockup centered (BG §4.3: Escape Orange mark + Sand 50 wordmark) -->
-  <g transform="translate(508 214)">
+  <g transform="translate(465 214)">
     <g transform="translate(0 0) scale(2.35)">
       <!-- Reversed speed lines in Sand 50 for crisp readability on Canopy 900 -->
       <g stroke="#FBF6E9" stroke-width="2.5" stroke-linecap="round">
@@ -36,13 +36,13 @@
 
     <text
       x="182"
-      y="122"
+      y="119"
       fill="#FBF6E9"
       font-family="'Lilita One', 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif"
-      font-size="138"
+      font-size="128"
       font-weight="400"
       letter-spacing="0.02em"
-    >DINO DASH</text>
+    >TWIG &amp; FANG</text>
   </g>
 
   <!-- Play on Reddit headline (Sand 50 on Canopy 900 = 14.32:1 AAA) -->

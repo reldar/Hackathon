@@ -122,7 +122,7 @@ function hasTamperedKeys(
 
 export const API_BODY_LIMIT_BYTES = 4096;
 
-export const POST_TITLE = "Dino Dash · Today's park: plan your escape, don't get eaten";
+export const POST_TITLE = "Twig & Fang · Today's park: plan your escape, don't get eaten";
 
 export function createApp(deps: AppDependencies): Hono {
   const getNow = deps.now ?? (() => new Date());
@@ -823,7 +823,7 @@ export function createApp(deps: AppDependencies): Hono {
     } catch {
       return c.json<UiResponse>(
         {
-          showToast: 'Could not create Dino Dash post. Try again.',
+          showToast: 'Could not create Twig & Fang post. Try again.',
         },
         400,
       );
@@ -836,7 +836,7 @@ export function createApp(deps: AppDependencies): Hono {
       const post = await createDailyInteractivePost();
       return c.json({ status: 'success', postId: post.id }, 200);
     } catch {
-      return c.json({ status: 'error', message: 'Failed to create the daily Dino Dash post.' }, 500);
+      return c.json({ status: 'error', message: 'Failed to create the daily Twig & Fang post.' }, 500);
     }
   });
 
@@ -849,7 +849,7 @@ export function createApp(deps: AppDependencies): Hono {
       return c.json<TriggerResponse>(
         {
           status: 'success',
-          message: `Created Dino Dash post ${post.id} in r/${deps.context.subredditName} (${input?.type ?? 'install'})`,
+          message: `Created Twig & Fang post ${post.id} in r/${deps.context.subredditName} (${input?.type ?? 'install'})`,
         },
         200,
       );
@@ -857,7 +857,7 @@ export function createApp(deps: AppDependencies): Hono {
       return c.json<TriggerResponse>(
         {
           status: 'error',
-          message: 'Failed to create initial Dino Dash post on install.',
+          message: 'Failed to create initial Twig & Fang post on install.',
         },
         400,
       );

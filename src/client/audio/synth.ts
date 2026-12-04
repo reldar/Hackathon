@@ -4,7 +4,7 @@
  * 100% code-only synthesis (0 KB audio assets, zero external fetches):
  * - Lazily creates/resumes `AudioContext` only on user gesture (`unlock()` or a `play*()` call).
  * - Hard-caps master gain at `<= 0.35` (BG §13.3) so mobile speakers never clip.
- * - Persists mute state safely in `localStorage` (`'dino-dash:muted'`), falling back cleanly
+ * - Persists mute state safely in `localStorage` (`'twig-and-fang:muted'`), falling back cleanly
  *   when storage or Web Audio is unavailable or restricted.
  * - Schedules multi-phase `StepTrace` cues directly on `AudioContext.currentTime` aligned with
  *   `motion.phases` (`src/brand/tokens.ts`).
@@ -29,7 +29,7 @@ export const MASTER_GAIN_CAP = 0.35 as const;
 export const DEFAULT_MASTER_GAIN = 0.3 as const;
 
 /** Persistent mute preference key (`'1'` = muted, `'0'` = unmuted). */
-export const MUTE_STORAGE_KEY = 'dino-dash:muted' as const;
+export const MUTE_STORAGE_KEY = 'twig-and-fang:muted' as const;
 
 const MIN_EXP = 0.0001;
 const MIN_FREQ_HZ = 20;

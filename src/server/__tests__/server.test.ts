@@ -845,7 +845,7 @@ describe('POST /api/share-comment — Verified spoiler-free card & clipboard fal
 
     // Rejects client-forged shareText
     const forgedShareRes = await postJson(app, '/api/share-comment', {
-      shareText: '🦖 Dino Dash #001 · 1 step · eaten 0× 😎',
+      shareText: '🦖 Twig & Fang #001 · 1 step · eaten 0× 😎',
     });
     expect(forgedShareRes.status).toBe(400);
     expect(((await forgedShareRes.json()) as ApiErrorResponse).code).toBe(
@@ -858,7 +858,7 @@ describe('POST /api/share-comment — Verified spoiler-free card & clipboard fal
     await postJson(app, '/api/run', { moves: PARK_1_PAR_MOVES });
 
     const expectedCard =
-      '🦖 Dino Dash #001 · 9 steps · eaten 2×\n🟥🟥🟩 · par 9 · 🦶 1';
+      '🦖 Twig & Fang #001 · 9 steps · eaten 2×\n🟥🟥🟩 · par 9 · 🦶 1';
 
     // 1. Permitted comment post succeeds
     const shareOkRes = await postJson(app, '/api/share-comment', {});

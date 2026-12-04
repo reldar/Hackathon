@@ -21,8 +21,8 @@ import {
 // Brand Name, Wordmark, Banners & Taglines (BG §1.2, §3.1, §11.5)
 // ---------------------------------------------------------------------------
 
-export const BRAND_NAME = 'Dino Dash' as const;
-export const WORDMARK = 'DINO DASH' as const;
+export const BRAND_NAME = 'Twig & Fang' as const;
+export const WORDMARK = 'TWIG & FANG' as const;
 
 export const TAGLINES = {
   primary: "Plan it. Run it. Don't get eaten.",

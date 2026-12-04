@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" fill="none" role="img" aria-labelledby="dd-social-title">
-  <title id="dd-social-title">Dino Dash social card: logo and tagline on the left, Archive Park 001 board preview on the right with zero solution spoilers.</title>
+  <title id="dd-social-title">Twig &amp; Fang social card: logo and tagline on the left, Archive Park 001 board preview on the right with zero solution spoilers.</title>
 
   <defs>
     <!-- T-Rex diagonal hatch pattern (45 deg, Chomp Red, BG §9.4) -->
@@ -36,14 +36,14 @@
     </g>
   </g>
   <text
-    x="168"
-    y="207"
+    x="164"
+    y="204"
     fill="#10291F"
     font-family="'Lilita One', 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif"
-    font-size="80"
+    font-size="68"
     font-weight="400"
     letter-spacing="0.02em"
-  >DINO DASH</text>
+  >TWIG &amp; FANG</text>
 
   <!-- Primary tagline -->
   <text
