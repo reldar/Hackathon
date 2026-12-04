@@ -35,6 +35,10 @@ export interface PlayScreenProps {
   readonly onToast: (message: string) => void;
   /** Server rejected a daily run because UTC midnight passed since the park loaded. */
   readonly onDayChanged?: () => void;
+  /** Syncs updated server-verified daily progress back to the app shell (streak, heatmap unlock). */
+  readonly onProgressChange?: (progress: UserDailyProgress) => void;
+  /** True while an app-level modal (How to play / Park guide) is open or lazy-loading. */
+  readonly modalOpen?: boolean;
 }
 
 type Phase = 'plan' | 'run' | 'result';
@@ -82,8 +86,20 @@ function useBoardMaxTilePx(): number | undefined {
   return maxTile;
 }
 
+function isValidHeatmapResponse(data: unknown): data is HeatmapResponse {
+  if (typeof data !== 'object' || data === null) return false;
+  const rec = data as Record<string, unknown>;
+  return (
+    typeof rec.parkNumber === 'number' &&
+    typeof rec.tileCounts === 'object' &&
+    rec.tileCounts !== null &&
+    !Array.isArray(rec.tileCounts) &&
+    Array.isArray(rec.userCatchTiles)
+  );
+}
+
 /** Plan → preview → run → result → rewind loop (M2 · R10–R12, BG §10.3–10.4, §11.4). */
-export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
+export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, modalOpen = false }: PlayScreenProps) {
   const level = daily.level;
   const isPractice = daily.isPractice;
   const initial = useMemo(() => createInitialState(level), [level]);
@@ -117,14 +133,27 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
   const resultRef = useRef<SimulationResult | null>(null);
   const fastRef = useRef(false);
   const skippingRef = useRef(false);
+  const mountedRef = useRef(true);
+  const phaseRef = useRef<Phase>('plan');
+  const runSeqRef = useRef(0);
+  const heatSeqRef = useRef(0);
+  const onProgressChangeRef = useRef(onProgressChange);
 
   frameRef.current = frame;
   resultRef.current = result;
+  phaseRef.current = phase;
+  onProgressChangeRef.current = onProgressChange;
 
-  useEffect(() => () => {
-    controllerRef.current?.stop();
-    rewindRef.current?.stop();
-    soundEngine.stopAll();
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      runSeqRef.current += 1;
+      heatSeqRef.current += 1;
+      controllerRef.current?.stop();
+      rewindRef.current?.stop();
+      soundEngine.stopAll();
+    };
   }, []);
 
   const cancelRewind = useCallback(() => {
@@ -203,8 +232,8 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
   // step drops it (derived, so there's no stale state to reset).
   const checkpointSteps =
     checkpointMoves !== null &&
-    checkpointMoves.length <= plan.length &&
-    checkpointMoves.every((a, i) => plan[i] === a)
+      checkpointMoves.length <= plan.length &&
+      checkpointMoves.every((a, i) => plan[i] === a)
       ? checkpointMoves.length
       : 0;
   const checkpointState = useMemo(
@@ -247,17 +276,30 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
     [phase, selected, plan, level, cancelRewind, picked, confirmingClear],
   );
 
-  const removeStep = useCallback(() => {
-    if (phase !== 'plan' || plan.length === 0 || confirmingClear) return;
+  const removeSelectedStep = useCallback(() => {
+    if (phase !== 'plan' || selected === null || plan.length === 0 || confirmingClear) return;
     cancelRewind();
     soundEngine.unlock();
-    const index = selected ?? plan.length - 1;
-    soundEngine.playRemoveStep(index + 1);
-    const next = plan.filter((_, i) => i !== index);
+    soundEngine.playRemoveStep(selected + 1);
+    const next = plan.filter((_, i) => i !== selected);
     setPlan(next);
     // Clear the selection: if it moved to the neighbouring slot, the next arrow would silently
     // overwrite that step instead of adding a new one.
     setSelected(null);
+    setMessage(null);
+  }, [phase, plan, selected, cancelRewind, confirmingClear]);
+
+  const undoLastStep = useCallback(() => {
+    if (phase !== 'plan' || plan.length === 0 || confirmingClear) return;
+    cancelRewind();
+    soundEngine.unlock();
+    const index = plan.length - 1;
+    soundEngine.playRemoveStep(index + 1);
+    const next = plan.slice(0, index);
+    setPlan(next);
+    if (selected !== null && selected >= next.length) {
+      setSelected(null);
+    }
     setMessage(null);
   }, [phase, plan, selected, cancelRewind, confirmingClear]);
 
@@ -270,6 +312,9 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
       setMessage(MICROCOPY.emptyPlan);
       return;
     }
+    const runSeq = ++runSeqRef.current;
+    // Cancel any in-flight heatmap fetch so it can never leak ON after Run/Rewind (BG §16.1).
+    heatSeqRef.current += 1;
     // Animate the shared sim immediately (identical to the server by invariant); the server
     // re-runs the same plan for the record. Its progress feeds the result sheet.
     const local = simulateRun(level, plan);
@@ -289,19 +334,28 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
     // the controller, so onDone never fires and a recorded run would leave attempts/heatmap/rank stale.
     const applied = submitted.then((outcome) => {
       if (!outcome.ok && outcome.code === 'DAY_CHANGED') {
-        onToast(MICROCOPY.dayChangedToast);
-        onDayChanged?.(); // the new park remounts this screen once it loads
+        if (mountedRef.current) {
+          onToast(MICROCOPY.dayChangedToast);
+          onDayChanged?.(); // the new park remounts this screen once it loads
+        }
         return outcome;
       }
       if (outcome.ok) {
         const next = outcome.data.userProgress;
-        // A slower response from an earlier run (rewind + re-run) must not roll progress back.
-        setProgress((prev) => (prev && prev.attemptsCount > next.attemptsCount ? prev : next));
-      } else if (!isPractice) {
+        if (!isPractice) {
+          onProgressChangeRef.current?.(next);
+        }
+        if (mountedRef.current) {
+          // A slower response from an earlier run (rewind + re-run) must not roll progress back.
+          setProgress((prev) => (prev && prev.attemptsCount > next.attemptsCount ? prev : next));
+        }
+      } else if (!isPractice && mountedRef.current) {
         onToast(outcome.message ?? MICROCOPY.leaderboardOfflineToast);
       }
-      setAttempts((n) => n + 1);
-      setHasRun(true);
+      if (mountedRef.current) {
+        setAttempts((n) => n + 1);
+        setHasRun(true);
+      }
       return outcome;
     });
 
@@ -313,6 +367,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
     fastRef.current = false;
     skippingRef.current = false;
     setResult(local);
+    phaseRef.current = 'run';
     setPhase('run');
     soundEngine.playRunStart();
     controllerRef.current = createPlaybackController({
@@ -332,10 +387,13 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
         skippingRef.current = false;
         soundEngine.playOutcome(local, level.par);
         void applied.then((outcome) => {
+          // Ignore stale/cancelled runs (e.g. player rewound while /api/run was still in flight).
+          if (!mountedRef.current || runSeqRef.current !== runSeq) return;
           if (!outcome.ok && outcome.code === 'DAY_CHANGED') {
             // Run was not recorded: back to planning (if the new park hasn't replaced this screen yet).
             setFrame(null);
             setResult(null);
+            phaseRef.current = 'plan';
             setPhase('plan');
             return;
           }
@@ -343,6 +401,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
             onToast(MICROCOPY.runMismatchToast);
             setResult(outcome.data.result);
           }
+          phaseRef.current = 'result';
           setPhase('result');
         });
       },
@@ -350,6 +409,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
   }, [phase, plan, level, initial, isPractice, onToast, onDayChanged, cancelRewind, picked, confirmingClear, checkpointSteps]);
 
   const rewind = useCallback(() => {
+    runSeqRef.current += 1;
     controllerRef.current?.stop();
     controllerRef.current = null;
     rewindRef.current?.stop();
@@ -364,13 +424,13 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
       prevFrame?.state ??
       (prevResult
         ? {
-            step: prevResult.stepsUsed,
-            playerPos: prevResult.playerPos,
-            playerFacing: prevResult.playerFacing,
-            hasBackpack: prevResult.hasBackpack,
-            isHidden: false,
-            dinos: prevResult.dinos,
-          }
+          step: prevResult.stepsUsed,
+          playerPos: prevResult.playerPos,
+          playerFacing: prevResult.playerFacing,
+          hasBackpack: prevResult.hasBackpack,
+          isHidden: false,
+          dinos: prevResult.dinos,
+        }
         : null);
 
     const flashCaughtSlot =
@@ -378,6 +438,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
         ? prevResult.stepsUsed - 1
         : null;
 
+    phaseRef.current = 'plan';
     setPhase('plan');
     setResult(null);
     setCheckpointMoves(null); // Rewind means back to the start
@@ -405,6 +466,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
 
   // "Safe so far" → Keep going: back to planning with the board where the run stopped.
   const keepGoing = useCallback(() => {
+    runSeqRef.current += 1;
     controllerRef.current?.stop();
     controllerRef.current = null;
     soundEngine.stopAll();
@@ -414,6 +476,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
     setSelected(null);
     setRewindCaughtAt(null);
     setMessage(MICROCOPY.checkpointSaved);
+    phaseRef.current = 'plan';
     setPhase('plan');
   }, [plan]);
 
@@ -432,10 +495,13 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
 
   // Fetch fresh counts every time the map is opened (other rangers keep getting eaten).
   const openHeatmap = useCallback(async () => {
+    const seq = ++heatSeqRef.current;
     try {
       const r = await fetch('/api/heatmap');
       if (!r.ok) throw new Error('heatmap');
-      const data = (await r.json()) as HeatmapResponse;
+      const data: unknown = await r.json();
+      if (!mountedRef.current || heatSeqRef.current !== seq || phaseRef.current !== 'plan') return;
+      if (!isValidHeatmapResponse(data)) throw new Error('heatmap');
       // Tab left open past UTC midnight: the server answers for the new park; don't draw it on this board.
       if (data.parkNumber !== level.parkNumber) {
         onToast(MICROCOPY.dayChangedViewToast);
@@ -445,9 +511,15 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
       setHeatmap(data);
       setShowHeatmap(true);
     } catch {
+      if (!mountedRef.current || heatSeqRef.current !== seq) return;
       onToast(MICROCOPY.genericError);
     }
   }, [onToast, onDayChanged, level.parkNumber]);
+
+  const hideHeatmap = useCallback(() => {
+    heatSeqRef.current += 1;
+    setShowHeatmap(false);
+  }, []);
 
   const seeHeatmap = useCallback(() => {
     rewind();
@@ -457,9 +529,16 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
   // Desktop keyboard: arrows, H/Space, Enter, Backspace, R, Esc.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || lbOpen) return;
-      // Don't plan steps behind an open dialog (How to play). The result sheet is handled below.
-      if (phase !== 'result' && document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || lbOpen || modalOpen) return;
+      // Don't act behind an open modal (How to play, Park guide, ConfirmDialog, Leaderboard).
+      // ResultSheet itself is tagged with data-result-sheet="true" so R still rewinds when it is on top.
+      if (
+        document.querySelector(
+          '[role="dialog"][aria-modal="true"]:not([data-result-sheet="true"]), [role="alertdialog"][aria-modal="true"]',
+        )
+      ) {
+        return;
+      }
       const onButton = e.target instanceof HTMLButtonElement;
       if (onButton && (e.key === 'Enter' || e.key === ' ')) return; // let the focused button click
       if (phase === 'result') {
@@ -475,7 +554,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
       } else if (e.key === 'Backspace') {
         e.preventDefault();
         if (picked) deletePicked();
-        else removeStep();
+        else undoLastStep();
       } else if (e.key === 'Escape') {
         if (confirmingClear) keepPlan();
         else if (picked) cancelSelecting();
@@ -486,7 +565,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, lbOpen, addAction, run, removeStep, rewind, picked, deletePicked, cancelSelecting, confirmingClear, keepPlan]);
+  }, [phase, lbOpen, modalOpen, addAction, run, undoLastStep, rewind, picked, deletePicked, cancelSelecting, confirmingClear, keepPlan]);
 
   const line =
     phase === 'plan'
@@ -500,8 +579,8 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
       ? rewindCaughtAt
       : null;
 
-  const showHeatmapControls = phase === 'plan' && selected === null && !message && hasRun && !isPractice;
-  const playLineEmpty = !line && !(phase === 'plan' && selected === null && !message && showHeatmap && heatmap) && !showHeatmapControls;
+  const showHeatmapControls = phase === 'plan' && selected === null && !picked && !message && hasRun && !isPractice;
+  const playLineEmpty = !line && !(phase === 'plan' && selected === null && !picked && !message && showHeatmap && heatmap) && !showHeatmapControls;
 
   return (
     <div className="dd-play">
@@ -523,7 +602,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
       />
       <div className="dd-play-line" data-empty={playLineEmpty ? 'true' : 'false'}>
         <span aria-live="polite">{line}</span>
-        {phase === 'plan' && selected === null && !message && showHeatmap && heatmap && (
+        {phase === 'plan' && selected === null && !picked && !message && showHeatmap && heatmap && (
           <HeatmapLegend totalCatches={heatmap.totalCatches} />
         )}
         {/* BG §16.1 strict rule: unlocked after the first daily run, off until the ranger turns it on. */}
@@ -532,7 +611,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
             type="button"
             className="dd-btn-tertiary dd-heat-toggle"
             aria-pressed={showHeatmap}
-            onClick={() => (showHeatmap ? setShowHeatmap(false) : void openHeatmap())}
+            onClick={() => (showHeatmap ? hideHeatmap() : void openHeatmap())}
           >
             <BiteMarkIcon size={20} aria-hidden="true" />
             {showHeatmap ? 'Hide map' : 'Eaten here map'}
@@ -562,7 +641,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
               </>
             ) : selected !== null ? (
               <>
-                <button type="button" className="dd-btn-tertiary dd-plan-action" onClick={removeStep}>
+                <button type="button" className="dd-btn-tertiary dd-plan-action" onClick={removeSelectedStep}>
                   Remove step {selected + 1}
                 </button>
                 <button type="button" className="dd-btn-tertiary dd-plan-action dd-plan-action-clear" onClick={askClearAll}>
@@ -577,7 +656,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
                     className="dd-btn-tertiary dd-plan-action dd-plan-action-delete"
                     aria-label="Delete last move"
                     disabled={confirmingClear}
-                    onClick={removeStep}
+                    onClick={undoLastStep}
                   >
                     {MICROCOPY.deleteLastMoveButton}
                   </button>
@@ -600,7 +679,7 @@ export function PlayScreen({ daily, onToast, onDayChanged }: PlayScreenProps) {
           shakeKey={shakeKey}
           fast={fast}
           onAction={addAction}
-          onUndo={removeStep}
+          onUndo={undoLastStep}
           onRun={run}
           onFastForward={fastForward}
         />

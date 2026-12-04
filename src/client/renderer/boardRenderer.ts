@@ -321,7 +321,14 @@ function drawHeatmapLayer(
   const s = tilePx / board.artBase;
   const entries: { key: TileCoordKey; coord: Coord; count: number }[] = [];
 
-  for (const [rawKey, rawCount] of Object.entries(heatmap.tileCounts)) {
+  const rawTileCounts =
+    heatmap.tileCounts &&
+    typeof heatmap.tileCounts === 'object' &&
+    !Array.isArray(heatmap.tileCounts)
+      ? Object.entries(heatmap.tileCounts)
+      : [];
+
+  for (const [rawKey, rawCount] of rawTileCounts) {
     const count = Number(rawCount);
     if (!Number.isFinite(count) || count <= 0) continue;
     const coord = parseCoordKey(rawKey);
@@ -397,8 +404,16 @@ function drawHeatmapLayer(
 
   // Player's own catch tile(s): 3 px `pack-500` ring + high-contrast "You" chip (BG §16.1)
   const seenUserTiles = new Set<TileCoordKey>();
-  for (const catchTile of heatmap.userCatchTiles) {
-    if (!isInBounds(catchTile)) continue;
+  const userCatchTiles = Array.isArray(heatmap.userCatchTiles) ? heatmap.userCatchTiles : [];
+  for (const catchTile of userCatchTiles) {
+    if (
+      !catchTile ||
+      typeof catchTile.x !== 'number' ||
+      typeof catchTile.y !== 'number' ||
+      !isInBounds(catchTile)
+    ) {
+      continue;
+    }
     const key = toCoordKey(catchTile);
     if (seenUserTiles.has(key)) continue;
     seenUserTiles.add(key);

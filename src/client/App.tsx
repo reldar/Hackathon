@@ -1,10 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { formatParkParHeader, formatStreakLabel, MICROCOPY } from '../brand/copy';
+import { formatParkParHeader, formatStreakLabel, MICROCOPY, WORDMARK } from '../brand/copy';
 import { LEVELS } from '../shared/levels';
 import {
   formatParkNumber,
   type DailyStateResponse,
   type LevelDefinition,
+  type UserDailyProgress,
 } from '../shared/types';
 import { soundEngine } from './audio/synth';
 import { useFrameTheme } from './brand/theme';
@@ -353,6 +354,18 @@ const SHELL_CSS = `
     font-variant-numeric: tabular-nums;
   }
 
+  .dd-play-loading {
+    flex: 1;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--dd-text-muted);
+    font-size: var(--dd-text-body);
+    font-weight: 800;
+  }
+
   button:focus-visible,
   a:focus-visible {
     outline: 3px solid var(--dd-focus);
@@ -411,6 +424,7 @@ const SHELL_CSS = `
 
 export function App() {
   const [dailyState, setDailyState] = useState<DailyStateResponse | null>(null);
+  const [dailyReady, setDailyReady] = useState(false);
   const [screen, setScreen] = useState<Screen>('start');
   const [practice, setPractice] = useState<DailyStateResponse | null>(null);
   const [muted, setMuted] = useState<boolean>(() => soundEngine.isMuted());
@@ -431,7 +445,18 @@ export function App() {
         if (isActive()) setDailyState(data);
         return true;
       })
-      .catch(() => false); // silent on first screen per BRANDGUIDELINE §11.3 / PRD N6
+      .catch(() => false) // silent on first screen per BRANDGUIDELINE §11.3 / PRD N6
+      .finally(() => {
+        if (isActive()) setDailyReady(true);
+      });
+  }, []);
+
+  const handleDailyProgressChange = useCallback((parkNumber: number, next: UserDailyProgress) => {
+    setDailyState((prev) => {
+      if (!prev || prev.level.parkNumber !== parkNumber) return prev;
+      if (prev.userProgress.attemptsCount > next.attemptsCount) return prev;
+      return { ...prev, userProgress: next };
+    });
   }, []);
 
   // After a DAY_CHANGED, a failed reload would otherwise leave the player on the old park,
@@ -455,9 +480,11 @@ export function App() {
   const activeWeekday = screen === 'play' ? playing.level.weekday : daily.level.weekday;
   const frameTheme = useFrameTheme(activeWeekday);
   const streak = dailyState?.userProgress.streak ?? 0;
+  const waitingForDaily = screen === 'play' && !practice && !dailyReady;
   // Practice is announced by the banner under the header, keeping this to one line at 375 px.
-  const headerLabel =
-    screen === 'play'
+  const headerLabel = waitingForDaily
+    ? WORDMARK
+    : screen === 'play'
       ? formatParkParHeader(playing.level.parkNumber, playing.level.par)
       : `Park #${formatParkNumber(daily.level.parkNumber)}`;
 
@@ -567,9 +594,26 @@ export function App() {
               }}
             />
           )}
-          {screen === 'play' && (
-            <PlayScreen key={`${playing.level.parkNumber}-${playing.isPractice}`} daily={playing} onToast={setToast} onDayChanged={reloadAfterDayChange} />
-          )}
+          {screen === 'play' &&
+            (waitingForDaily ? (
+              <p className="dd-play-loading" role="status" aria-live="polite">
+                Opening today&apos;s park...
+              </p>
+            ) : (
+              <PlayScreen
+                key={`${playing.level.parkNumber}-${playing.isPractice}`}
+                daily={playing}
+                onToast={setToast}
+                onDayChanged={reloadAfterDayChange}
+                modalOpen={infoOpen || parkGuideOpen}
+                {...(!playing.isPractice
+                  ? {
+                    onProgressChange: (next: UserDailyProgress) =>
+                      handleDailyProgressChange(playing.level.parkNumber, next),
+                  }
+                  : {})}
+              />
+            ))}
         </Suspense>
       </main>
       {infoOpen && (

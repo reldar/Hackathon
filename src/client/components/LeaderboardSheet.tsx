@@ -65,6 +65,12 @@ function Row({ entry, pinned = false }: { entry: LeaderboardEntry; pinned?: bool
   );
 }
 
+function isValidLeaderboardResponse(data: unknown): data is LeaderboardResponse {
+  if (typeof data !== 'object' || data === null) return false;
+  const rec = data as Record<string, unknown>;
+  return typeof rec.parkNumber === 'number' && Array.isArray(rec.entries);
+}
+
 /** Today's best escapes (M5 · R20, BG §16.2): top 10 + your pinned row. */
 export function LeaderboardSheet({ onClose, onToast, parkNumber, onDayChanged }: LeaderboardSheetProps) {
   const [data, setData] = useState<LeaderboardResponse | null>(null);
@@ -82,7 +88,9 @@ export function LeaderboardSheet({ onClose, onToast, parkNumber, onDayChanged }:
     fetch('/api/leaderboard')
       .then(async (r) => {
         if (!r.ok) throw new Error('leaderboard');
-        return (await r.json()) as LeaderboardResponse;
+        const json: unknown = await r.json();
+        if (!isValidLeaderboardResponse(json)) throw new Error('leaderboard');
+        return json;
       })
       .then((json) => {
         if (!active) return;

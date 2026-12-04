@@ -99,7 +99,7 @@ export function ResultSheet({
   return (
     <div className="dd-scrim">
       <style>{SHEET_CSS}</style>
-      <section className="dd-sheet" role="dialog" aria-modal="true" aria-labelledby="dd-result-banner" aria-live="assertive">
+      <section className="dd-sheet" role="dialog" aria-modal="true" data-result-sheet="true" aria-labelledby="dd-result-banner" aria-live="assertive">
         {isSafePartialRun(result) && onKeepGoing ? (
           <>
             <h2 id="dd-result-banner" className="dd-banner dd-banner-escaped">{MICROCOPY.safeSoFarBanner}</h2>
