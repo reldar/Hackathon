@@ -58,7 +58,7 @@ Client and server execute the exact same pure simulation module (`src/shared/sim
 
 - Tap the directional action pad (`Up`, `Down`, `Left`, `Right`, `Hide/Wait`) in the lower thumb zone to append steps. Every tap target is at least 44x44 px.
 - Tap any slot on the 14-slot timeline to inspect its ghost preview, replace the action, or remove it.
-- Use **Delete last** beside the timeline controls to remove the final planned move.
+- Use **Undo** in the action pad to remove the final planned move.
 - Tap **Run** to execute the plan, fast-forward during playback, and **Rewind** after a run to edit without losing your plan.
 
 ### Desktop Keyboard

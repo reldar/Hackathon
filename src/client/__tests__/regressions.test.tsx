@@ -327,7 +327,7 @@ describe('Regression suite for diagnosed runtime & UI bugs', () => {
     expect(lbToasts).toContain(MICROCOPY.leaderboardOfflineToast);
   });
 
-  it('Bug F: ActionPad "Undo last step" removes the last step even while previewing an earlier step', () => {
+  it('Bug F: Backspace removes the last step even while previewing an earlier step', () => {
     const daily = makeDaily();
     act(() => { root.render(<PlayScreen daily={daily} onToast={() => {}} />); });
 
@@ -335,7 +335,7 @@ describe('Regression suite for diagnosed runtime & UI bugs', () => {
     clickBtn('Plan step up');
     clickBtn('Plan step left');
     clickBtn('Step 1: down'); // preview step 1
-    clickBtn('Undo last step');
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace' })); });
 
     // Step 3 (left) must be removed; Step 1 (down) and Step 2 (up) stay intact
     expect(findButton('Step 1: down, previewing')).toBeTruthy();

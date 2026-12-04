@@ -59,7 +59,7 @@ const CORE_RULES: readonly RuleItem[] = [
     icon: RotateCcw,
     heading: '5. Edit, rewind, run again.',
     detail:
-      'Rewind keeps your plan. Delete last (or press Backspace) to remove the last step. Tap a timeline step to replace or remove it, or use Select to delete several.',
+      'Rewind keeps your plan. Use Undo or press Backspace to remove the last step. Tap a timeline step to replace or remove it, or use Select to delete several.',
   },
 ] as const;
 

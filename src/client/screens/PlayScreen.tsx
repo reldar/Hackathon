@@ -650,17 +650,6 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, mod
               </>
             ) : (
               <>
-                {selected === null && (
-                  <button
-                    type="button"
-                    className="dd-btn-tertiary dd-plan-action dd-plan-action-delete"
-                    aria-label="Delete last move"
-                    disabled={confirmingClear}
-                    onClick={undoLastStep}
-                  >
-                    {MICROCOPY.deleteLastMoveButton}
-                  </button>
-                )}
                 <button type="button" className="dd-btn-tertiary dd-plan-action dd-plan-action-select" onClick={startSelecting}>
                   {MICROCOPY.selectStepsButton}
                 </button>

@@ -49,8 +49,9 @@ afterEach(() => {
 });
 
 describe('PlayScreen: removing a selected step', () => {
-  it('shows Undo disabled at 0/14 and removes the last step once steps are planned', () => {
+  it('keeps Undo and omits the separate timeline Delete last button', () => {
     const undo = button('Undo last step');
+    expect(container.querySelector('[aria-label="Delete last move"]')).toBeNull();
     expect(undo.disabled).toBe(true);
     expect(planned()).toBe('0 of 14 steps planned');
 
@@ -100,14 +101,6 @@ describe('PlayScreen: Clear all and select mode', () => {
     click('Plan step left'); // D U L L
     expect(planned()).toBe('4 of 14 steps planned');
   };
-
-  it('deletes the last planned step with the timeline button', () => {
-    planFour();
-    click('Delete last');
-    expect(planned()).toBe('3 of 14 steps planned');
-    expect(button('Step 3: left')).toBeTruthy();
-    expect(button('Step 4: empty')).toBeTruthy();
-  });
 
   it('Clear all opens an "Are you sure?" pop-up; "Yes, clear" empties the plan', () => {
     planFour();
