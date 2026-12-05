@@ -67,11 +67,10 @@ const CORE_RULES: readonly RuleItem[] = [
 const SHORTCUTS: readonly (readonly [keys: readonly string[], action: string])[] = [
   [['←', '↑', '→', '↓'], 'Move (or W A S D)'],
   [['H'], 'Hide/Wait (or Space)'],
-  [['Enter'], 'Run'],
+  [['Enter'], 'Start / Run'],
   [['Backspace'], 'Undo last step'],
   [['Shift', 'Backspace'], 'Clear plan'],
-  [['?'], 'Select steps'],
-  [['R'], 'Rewind'],
+  [['Shift', '/'], 'Select steps (Enter to pick, Backspace to delete)'],
   [['Esc'], 'Cancel / back'],
 ];
 

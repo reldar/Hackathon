@@ -281,8 +281,11 @@ describe('PlayScreen: keyboard WASD and Space for Hide/Wait', () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', code: 'Slash', shiftKey: true, bubbles: true, cancelable: true }));
     });
     button('Step 1: down').focus();
+    const boardLabel = () => container.querySelector('canvas')?.getAttribute('aria-label') ?? '';
+    expect(boardLabel()).toContain('Previewing step 1 of 3.');
     press('d');
     expect(document.activeElement).toBe(button('Step 2: up'));
+    expect(boardLabel()).toContain('Previewing step 2 of 3.');
     press('Enter');
     expect(button('Step 2: up, marked to delete')).toBeTruthy();
     press('Backspace');

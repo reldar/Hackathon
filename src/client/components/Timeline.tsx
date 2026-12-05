@@ -151,7 +151,7 @@ export function Timeline({ plan, par, selected, current, caughtAt, disabled, onS
                 disabled={!action || disabled}
                 aria-pressed={isPressed}
                 aria-label={action ? `Step ${i + 1}: ${ACTION_LABEL[action]}${stateLabel}` : `Step ${i + 1}: empty`}
-                onClick={() => onSelect(selected === i ? null : i)}
+                onClick={() => onSelect(picked ? i : selected === i ? null : i)}
               >
                 {action ? <ActionGlyph action={action} /> : i + 1}
                 {caughtAt === i && <span className="dd-slot-x"><X size={28} /></span>}

@@ -141,6 +141,8 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, onB
   const [rewindCaughtAt, setRewindCaughtAt] = useState<number | null>(null);
   /** Select mode: steps ticked for deletion (null = off). Arrows and Run pause while it's on. */
   const [picked, setPicked] = useState<ReadonlySet<number> | null>(null);
+  /** Focused step in Select mode so navigating previews the ranger & dinos on the board without deleting. */
+  const [selectCursor, setSelectCursor] = useState<number | null>(null);
   /** The "Are you sure?" pop-up for Clear all is open. Arrows, Run and slot taps pause until Yes or Keep. */
   const [confirmingClear, setConfirmingClear] = useState(false);
   /** Checkpoint: the moves of a "Safe so far" run the player chose to keep going from. */
@@ -187,6 +189,7 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, onB
     cancelRewind();
     if (picked) {
       if (index === null) return;
+      setSelectCursor(index);
       const next = new Set(picked);
       if (next.has(index)) next.delete(index);
       else next.add(index);
@@ -202,6 +205,7 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, onB
     cancelRewind();
     setSelected(null);
     setPicked(null);
+    setSelectCursor(null);
     setMessage(null);
     setConfirmingClear(true);
   }, [phase, plan.length, cancelRewind]);
@@ -216,6 +220,7 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, onB
     setPlan([]);
     setSelected(null);
     setPicked(null);
+    setSelectCursor(null);
     setConfirmingClear(false);
     setCheckpointMoves(null);
     setMessage(MICROCOPY.planCleared);
@@ -227,6 +232,7 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, onB
     setSelected(null);
     setMessage(null);
     setPicked(new Set());
+    setSelectCursor(0);
   }, [phase, plan.length, cancelRewind]);
 
   const isSelecting = picked !== null;
@@ -243,7 +249,10 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, onB
     };
   }, [isSelecting]);
 
-  const cancelSelecting = useCallback(() => setPicked(null), []);
+  const cancelSelecting = useCallback(() => {
+    setPicked(null);
+    setSelectCursor(null);
+  }, []);
 
   const deletePicked = useCallback(() => {
     if (!picked || picked.size === 0) return;
@@ -251,13 +260,15 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, onB
     soundEngine.playRemoveStep(Math.min(...picked) + 1);
     setPlan((p) => p.filter((_, i) => !picked.has(i)));
     setPicked(null);
+    setSelectCursor(null);
     setSelected(null);
     setMessage(null);
   }, [picked]);
 
+  const previewIndex = picked ? selectCursor : selected;
   const previewState = useMemo(
-    () => (phase === 'plan' && selected !== null ? getPreviewState(level, plan, selected + 1) : null),
-    [phase, selected, level, plan],
+    () => (phase === 'plan' && previewIndex !== null ? getPreviewState(level, plan, previewIndex + 1) : null),
+    [phase, previewIndex, level, plan],
   );
 
   // The checkpoint holds only while the plan still starts with those exact moves; editing a played
@@ -628,6 +639,7 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, onB
           else if (dir === 'U') next = cur - 7 >= 0 ? cur - 7 : cur;
           else if (dir === 'D') next = cur + 7 < plan.length ? cur + 7 : cur;
           document.querySelector<HTMLButtonElement>(`[data-slot-index="${next}"]`)?.focus();
+          setSelectCursor(next);
         }
         return;
       }
@@ -727,7 +739,7 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, onB
         <Timeline
           plan={plan}
           par={level.par}
-          selected={phase === 'plan' ? selected : null}
+          selected={phase === 'plan' ? previewIndex : null}
           current={phase === 'run' && frame && frame.step > 0 ? frame.step - 1 : null}
           caughtAt={caughtAt}
           disabled={phase !== 'plan' || confirmingClear}
