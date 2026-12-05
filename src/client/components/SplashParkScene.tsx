@@ -7,7 +7,7 @@ const SPLASH_SCENE_CSS = `
   }
   @keyframes dd-splash-rex-breathe {
     0%, 100% { transform: translateY(0px) rotate(0deg); }
-    50% { transform: translateY(-2px) rotate(-0.8deg); }
+    50% { transform: translateY(-1.5px) rotate(-0.8deg); }
   }
   @keyframes dd-splash-rex-eye {
     0%, 55%, 86%, 100% { transform: translate(0px, 0px); }
@@ -51,7 +51,7 @@ const SPLASH_SCENE_CSS = `
     animation: dd-splash-sweat 2.8s var(--dd-ease-out) infinite;
   }
   .dd-sp-rex-head {
-    transform-origin: 76px 124px;
+    transform-origin: 84px 116px;
     animation: dd-splash-rex-breathe 3.6s cubic-bezier(0.77, 0, 0.175, 1) infinite;
   }
   .dd-sp-rex-pupil {
@@ -241,7 +241,7 @@ export function SplashParkScene({ className = 'dd-splash' }: SplashParkSceneProp
           <rect x="3" y="3" width="374" height="184" rx="16" />
         </clipPath>
         <clipPath id="dd-sp-rex-clip">
-          <path d="M22 118 C22 72 34 26 66 15 C84 9 101 16 109 24 C126 24 146 25 162 32 C176 38 182 48 180 60 C178 69 170 72 154 73 L100 73 C93 73 90 77 91 83 C92 88 97 90 107 90 L134 90 C145 90 153 86 158 81 C157 93 145 103 123 105 C110 106 100 105 92 103 L96 118 Z" />
+          <path d="M22 118 C22 72 34 26 66 15 C84 9 101 16 109 24 C126 24 146 25 162 32 C176 38 182 48 180 60 C178 69 170 72 154 73 L100 73 C93 73 90 77 91 83 C92 88 97 90 107 90 L134 90 C145 90 153 86 158 81 C157 93 145 103 123 105 C110 106 101 105 94 103 C93 108 94 113 96 118 Z" />
         </clipPath>
         <clipPath id="dd-sp-mouth-clip">
           <path d="M97 71 L154 71 C150 85 138 91 108 91 C92 91 88 85 89 79 C90 74 93 71 97 71 Z" />
@@ -318,7 +318,7 @@ export function SplashParkScene({ className = 'dd-splash' }: SplashParkSceneProp
 
             {/* Rex head & thick neck */}
             <path
-              d="M22 118 C22 72 34 26 66 15 C84 9 101 16 109 24 C126 24 146 25 162 32 C176 38 182 48 180 60 C178 69 170 72 154 73 L100 73 C93 73 90 77 91 83 C92 88 97 90 107 90 L134 90 C145 90 153 86 158 81 C157 93 145 103 123 105 C110 106 100 105 92 103 L96 118 Z"
+              d="M22 118 C22 72 34 26 66 15 C84 9 101 16 109 24 C126 24 146 25 162 32 C176 38 182 48 180 60 C178 69 170 72 154 73 L100 73 C93 73 90 77 91 83 C92 88 97 90 107 90 L134 90 C145 90 153 86 158 81 C157 93 145 103 123 105 C110 106 101 105 94 103 C93 108 94 113 96 118 Z"
               fill="var(--dd-rex-500)"
               stroke="none"
             />
@@ -327,7 +327,6 @@ export function SplashParkScene({ className = 'dd-splash' }: SplashParkSceneProp
             <g clipPath="url(#dd-sp-rex-clip)" stroke="none">
               <path d="M51 28 C64 19 84 18 99 24" stroke="var(--dd-white)" strokeWidth="5.5" strokeLinecap="round" opacity="0.34" fill="none" />
               <path d="M118 31 C138 31 155 35 166 42" stroke="var(--dd-white)" strokeWidth="4.6" strokeLinecap="round" opacity="0.28" fill="none" />
-              <path d="M84 103 C92 106 106 106 118 105 L114 118 L82 118 Z" fill="var(--dd-escape-700)" opacity="0.35" />
             </g>
 
             {/* Teeth clipped inside mouth */}
@@ -341,7 +340,7 @@ export function SplashParkScene({ className = 'dd-splash' }: SplashParkSceneProp
 
             {/* Crisp outer outline of Rex head & open mouth */}
             <path
-              d="M22 118 C22 72 34 26 66 15 C84 9 101 16 109 24 C126 24 146 25 162 32 C176 38 182 48 180 60 C178 69 170 72 154 73 L100 73 C93 73 90 77 91 83 C92 88 97 90 107 90 L134 90 C145 90 153 86 158 81 C157 93 145 103 123 105 C110 106 100 105 92 103 L96 118"
+              d="M22 118 C22 72 34 26 66 15 C84 9 101 16 109 24 C126 24 146 25 162 32 C176 38 182 48 180 60 C178 69 170 72 154 73 L100 73 C93 73 90 77 91 83 C92 88 97 90 107 90 L134 90 C145 90 153 86 158 81 C157 93 145 103 123 105 C110 106 101 105 94 103 C93 108 94 113 96 118"
               fill="none"
               strokeWidth="4"
             />
@@ -376,20 +375,46 @@ export function SplashParkScene({ className = 'dd-splash' }: SplashParkSceneProp
             strokeWidth="4"
           />
 
-          {/* Big Rex forearm resting seamlessly flush on the boulder saddle (zero gap) */}
-          <ellipse cx="94" cy="129" rx="20" ry="5" transform="rotate(24 94 129)" fill="var(--dd-canopy-900)" opacity="0.18" stroke="none" />
+          {/* Big Rex iconic two-clawed T-Rex arm draped cleanly from his chest onto the boulder saddle */}
+          {/* Grounding contact shadow beneath forearm and claws */}
           <path
-            d="M59 101 C77 104 97 115 110 126 C114 129 113 136 107 136 C103 139 98 139 95 136 C90 137 86 134 87 129 C79 122 69 116 58 113 Z"
+            d="M74 108 C86 115 95 125 103 135 C110 140 121 138 125 130 C119 125 110 118 98 111 Z"
+            fill="var(--dd-canopy-900)"
+            opacity="0.18"
+            stroke="none"
+          />
+          {/* Two curved ivory T-Rex claws gripping the boulder saddle (drawn beneath finger tips for clean cuticle overlap) */}
+          <path
+            d="M111.5 118.2 C119.5 118.8 125 122.2 126.5 129.2 C121 127.8 115.5 126.5 110 125.5 Z"
+            fill="var(--dd-sand-50)"
+            strokeWidth="2.9"
+          />
+          <path
+            d="M103.5 126.5 C111 128.2 115.8 132.5 116.2 139.8 C110.2 137.4 104.8 134.8 99.2 132.2 Z"
+            fill="var(--dd-sand-50)"
+            strokeWidth="2.9"
+          />
+          {/* Chunky bent T-Rex arm & two-fingered hand emerging seamlessly from Rex's chest */}
+          <path
+            d="M72 98 L94 106.5 C101.5 110.5 106.8 114.2 112.2 117.6 C116.5 120 116 125.2 111.2 125.6 C109 125.8 107.6 125.4 106.5 125 C110 128.2 109.2 133.4 103.8 133.4 C98.5 133.4 94.2 130 91.2 125.8 C86.5 120.4 84 116.2 80.2 111.2 C76.6 106.4 72.4 102.3 66.6 101.1 Z"
             fill="var(--dd-rex-500)"
             stroke="none"
           />
+          {/* Subtle top cel-highlight along upper arm matching forehead/snout sheen */}
           <path
-            d="M68 105 C83 108 98 116 110 126 C114 129 113 136 107 136 C103 139 98 139 95 136 C90 137 86 134 87 129 C79 122 70 116 60 113"
+            d="M87 108.5 C95 111.5 102 115.2 108.2 119.2"
             fill="none"
-            strokeWidth="3.6"
+            stroke="var(--dd-white)"
+            strokeWidth="2.9"
+            strokeLinecap="round"
+            opacity="0.26"
           />
-          {/* Subtle toe notch lines */}
-          <path d="M104 130 L107 135 M95 130 L95 135" fill="none" strokeWidth="2.4" />
+          {/* Single continuous outline: chest (94,106.5) -> two-fingered hand -> C1-tangent into boulder crest (66.6,101.1) */}
+          <path
+            d="M94 106.5 C101.5 110.5 106.8 114.2 112.2 117.6 C116.5 120 116 125.2 111.2 125.6 C109 125.8 107.6 125.4 106.5 125 C110 128.2 109.2 133.4 103.8 133.4 C98.5 133.4 94.2 130 91.2 125.8 C86.5 120.4 84 116.2 80.2 111.2 C76.6 106.4 72.4 102.3 66.6 101.1"
+            fill="none"
+            strokeWidth="3.8"
+          />
 
           {/* Bottom-left foreground fern cluster */}
           <g className="dd-sp-fern-left" strokeWidth="3">
