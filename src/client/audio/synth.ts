@@ -845,20 +845,20 @@ export function createSoundEngine(deps?: SoundEngineDeps): SoundEngine {
     });
   };
 
-  // 13. Escaped: helicopter whirr + 3-note ascending jingle (~1.5 s) + optional Par sparkle (+300 ms).
+  // 13. Escaped: helicopter whirr + confetti pop + triumphant 4-note fanfare chord (~1.5 s) + optional Par sparkle (+300 ms).
   const cueEscaped = (
     audioCtx: AudioContextLike,
     bus: GainNodeLike,
     t: number,
     atPar: boolean,
   ): void => {
-    // Rhythmic helicopter rotor whirr across 0..1.30 s (9 soft accelerating chops)
+    // Rhythmic helicopter rotor whirr across 0..1.13 s (9 soft accelerating chops)
     const rotorOffsets = [0, 0.15, 0.29, 0.42, 0.54, 0.66, 0.78, 0.9, 1.02] as const;
     rotorOffsets.forEach((offset, idx) => {
       const progress = idx / (rotorOffsets.length - 1);
       scheduleNoise(audioCtx, bus, t + offset, {
         duration: 0.11,
-        gain: 0.22 * (1 - progress * 0.35),
+        gain: 0.2 * (1 - progress * 0.35),
         attack: 0.015,
         filterType: 'bandpass',
         freqStart: 250 + progress * 210,
@@ -867,43 +867,75 @@ export function createSoundEngine(deps?: SoundEngineDeps): SoundEngine {
       });
     });
 
-    // 3-note ascending celebratory jingle: C5 -> E5 -> G5 (0.35..1.50 s)
-    const jingle: ReadonlyArray<readonly [number, number, number]> = [
-      [0.35, 523.25, 0.24], // C5
-      [0.6, 659.25, 0.24], // E5
-      [0.85, 783.99, 0.65], // G5 (sustained celebratory resolve -> ends at 1.50 s)
+    // Crisp celebratory confetti pop right as the circular confetti bursts (t + 0.62 s)
+    scheduleTone(audioCtx, bus, t + 0.62, {
+      type: 'sine',
+      freqStart: 240,
+      freqEnd: 920,
+      duration: 0.075,
+      gain: 0.42,
+      attack: 0.004,
+    });
+    scheduleNoise(audioCtx, bus, t + 0.63, {
+      duration: 0.09,
+      gain: 0.28,
+      attack: 0.005,
+      filterType: 'highpass',
+      freqStart: 2600,
+      freqEnd: 4800,
+      q: 1.4,
+    });
+
+    // Joyful 4-note ascending victory fanfare: C5 -> E5 -> G5 -> C6 (0.22..1.50 s)
+    const jingle: ReadonlyArray<readonly [number, number, number, number]> = [
+      [0.22, 523.25, 0.22, 0.52], // C5
+      [0.42, 659.25, 0.22, 0.54], // E5
+      [0.62, 783.99, 0.24, 0.58], // G5
+      [0.84, 1046.5, 0.66, 0.62], // C6 (triumphant resolve -> ends cleanly at 1.50 s)
     ];
-    for (const [offset, hz, dur] of jingle) {
+    for (const [offset, hz, dur, noteGain] of jingle) {
       scheduleTone(audioCtx, bus, t + offset, {
         type: 'triangle',
         freqStart: hz,
         duration: dur,
-        gain: 0.45,
-        attack: 0.01,
+        gain: noteGain,
+        attack: 0.008,
       });
       scheduleTone(audioCtx, bus, t + offset, {
         type: 'sine',
         freqStart: hz * 2,
-        duration: dur * 0.85,
-        gain: 0.14,
-        attack: 0.008,
+        duration: dur * 0.82,
+        gain: noteGain * 0.3,
+        attack: 0.006,
       });
     }
 
-    // Extra high chime sparkle (+300 ms -> ends at 1.80 s) when Par is achieved.
+    // Warm C-major backing harmony chord underneath the final C6 resolve (0.84..1.50 s)
+    for (const chordHz of [523.25, 659.25, 783.99] as const) {
+      scheduleTone(audioCtx, bus, t + 0.84, {
+        type: 'sine',
+        freqStart: chordHz,
+        duration: 0.66,
+        gain: 0.24,
+        attack: 0.014,
+      });
+    }
+
+    // Extra glittering high chime sparkle (+300 ms -> ends cleanly at 1.80 s) when Par is achieved.
     if (atPar) {
       const sparkle: ReadonlyArray<readonly [number, number, number]> = [
-        [1.42, 1046.5, 0.22], // C6
-        [1.5, 1318.51, 0.22], // E6
-        [1.58, 1567.98, 0.22], // G6 (ends cleanly at 1.80 s)
+        [1.4, 1046.5, 0.22], // C6
+        [1.46, 1318.51, 0.22], // E6
+        [1.52, 1567.98, 0.22], // G6
+        [1.58, 2093.0, 0.22], // C7 (ends cleanly at 1.80 s)
       ];
       for (const [offset, hz, dur] of sparkle) {
         scheduleTone(audioCtx, bus, t + offset, {
           type: 'sine',
           freqStart: hz,
           duration: dur,
-          gain: 0.3,
-          attack: 0.006,
+          gain: 0.34,
+          attack: 0.005,
         });
       }
     }

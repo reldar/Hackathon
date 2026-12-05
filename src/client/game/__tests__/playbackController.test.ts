@@ -3,6 +3,7 @@ import { motion } from '../../../brand/tokens';
 import { createInitialState, isSafePartialRun, simulateRun } from '../../../shared/sim';
 import type { Action, LevelDefinition } from '../../../shared/types';
 import { renderBoard } from '../../renderer/boardRenderer';
+import { drawLeafConfettiPiece } from '../../renderer/sprites';
 import {
   CAUGHT_SEQUENCE_MS,
   computePlaybackFrame,
@@ -278,5 +279,118 @@ describe('checkpoint replay (fastThroughStep)', () => {
     // Under reduced motion: never rotates
     const reduced = computePlaybackFrame(verticalLevel, init, result, 280, { stepMs: motion.stepMs, reducedMotion: true });
     expect(reduced.effects.dinoWalkRotationById).toBeUndefined();
+  });
+
+  it('emits 52 mixed real-life 3D-tumbling paper confetti pieces that fade out and never draw oval ellipses', () => {
+    const result = simulateRun(level, escapePlan);
+    const init = createInitialState(level);
+    const stepsMs = result.steps.length * motion.stepMs;
+
+    const early = computePlaybackFrame(level, init, result, stepsMs + ESCAPED_SEQUENCE_MS * 0.3, timing);
+    expect(early.effects.confetti).toEqual([]);
+
+    const burst = computePlaybackFrame(level, init, result, stepsMs + ESCAPED_SEQUENCE_MS * 0.65, timing);
+    const pieces = burst.effects.confetti ?? [];
+    expect(pieces).toHaveLength(52);
+    const shapes = new Set(pieces.map((p) => p.shape));
+    expect(shapes).toEqual(new Set(['rect', 'square', 'ribbon', 'circle']));
+    for (const piece of pieces) {
+      expect(piece.scale).toBeGreaterThan(0.5);
+      expect(piece.backColor).toBeDefined();
+      expect(typeof piece.tilt).toBe('number');
+      expect(piece.alpha).toBe(1);
+    }
+
+    const tail = computePlaybackFrame(level, init, result, stepsMs + ESCAPED_SEQUENCE_MS * 0.96, timing);
+    expect(tail.effects.confetti).toHaveLength(52);
+    expect((tail.effects.confetti ?? []).every((p) => (p.alpha ?? 1) < 1)).toBe(true);
+
+    const arcSpy = vi.fn();
+    const bezierSpy = vi.fn();
+    const ellipseSpy = vi.fn();
+    const fillStyles: string[] = [];
+    const mockCtx = new Proxy(
+      {
+        globalAlpha: 1,
+        fillStyle: '',
+        arc: arcSpy,
+        bezierCurveTo: bezierSpy,
+        ellipse: ellipseSpy,
+      },
+      {
+        get(target, prop) {
+          if (prop in target) return (target as Record<string | symbol, unknown>)[prop];
+          return () => {};
+        },
+        set(target, prop, value) {
+          if (prop === 'fillStyle') fillStyles.push(String(value));
+          (target as Record<string | symbol, unknown>)[prop] = value;
+          return true;
+        },
+      },
+    ) as unknown as CanvasRenderingContext2D;
+
+    // Front face rect, flipped back-face square, curled ribbon, and punched circle
+    drawLeafConfettiPiece(mockCtx, 100, 100, 48, 0.4, '#FF7A1A', {
+      shape: 'rect',
+      tilt: 0.2,
+      backColor: '#B84A00',
+      scale: 1.1,
+      alpha: 1,
+    });
+    drawLeafConfettiPiece(mockCtx, 120, 100, 48, 0.9, '#FF7A1A', {
+      shape: 'square',
+      tilt: Math.PI,
+      backColor: '#B84A00',
+      scale: 1,
+      alpha: 0.9,
+    });
+    drawLeafConfettiPiece(mockCtx, 140, 100, 48, 0.1, '#2BB673', {
+      shape: 'ribbon',
+      tilt: 0.8,
+      backColor: '#2E7D57',
+    });
+    drawLeafConfettiPiece(mockCtx, 160, 100, 48, 0.2, '#2F80ED', {
+      shape: 'circle',
+      tilt: 0.3,
+      backColor: '#3B7EA1',
+    });
+
+    expect(fillStyles).toContain('#FF7A1A');
+    expect(fillStyles).toContain('#B84A00'); // reverse paper color used when cos(tilt) < 0
+    expect(bezierSpy).toHaveBeenCalled();
+    expect(arcSpy).toHaveBeenCalled();
+    expect(ellipseSpy).not.toHaveBeenCalled();
+  });
+
+  it('fires onOutcome once when entering the escape celebration before onDone', () => {
+    const queue: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => queue.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const tick = (t: number) => queue.splice(0).forEach((cb) => cb(t));
+
+    const result = simulateRun(level, escapePlan);
+    const events: string[] = [];
+    createPlaybackController({
+      level,
+      initial: createInitialState(level),
+      result,
+      reducedMotion: false,
+      onFrame: () => {},
+      onOutcome: () => events.push('outcome'),
+      onDone: () => events.push('done'),
+    });
+
+    const stepsMs = result.steps.length * motion.stepMs;
+    tick(0);
+    tick(stepsMs - 10);
+    expect(events).toEqual([]);
+    tick(stepsMs + 50);
+    expect(events).toEqual(['outcome']);
+    tick(stepsMs + 400);
+    expect(events).toEqual(['outcome']);
+    tick(stepsMs + ESCAPED_SEQUENCE_MS + 10);
+    expect(events).toEqual(['outcome', 'done']);
+    vi.unstubAllGlobals();
   });
 });

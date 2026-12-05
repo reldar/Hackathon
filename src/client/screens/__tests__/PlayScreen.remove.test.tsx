@@ -207,3 +207,80 @@ describe('PlayScreen: checkpoint after a "safe so far" run', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('PlayScreen: keyboard WASD and Space for Hide/Wait', () => {
+  const press = (key: string, target: EventTarget = window) => {
+    act(() => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    });
+  };
+
+  it('supports W/A/S/D for directions and Space for Hide/Wait even when an action key is focused', () => {
+    // Park #001 starts at (1, 1) -> s (down), w (up), a (left), d (right) are all legal.
+    press('s');
+    press('w');
+    press('a');
+    press('d');
+    const downBtn = button('Plan step down');
+    downBtn.focus();
+    press(' ', downBtn);
+
+    expect(planned()).toBe('5 of 14 steps planned');
+    expect(button('Step 1: down')).toBeTruthy();
+    expect(button('Step 2: up')).toBeTruthy();
+    expect(button('Step 3: left')).toBeTruthy();
+    expect(button('Step 4: right')).toBeTruthy();
+    expect(button('Step 5: hide/wait')).toBeTruthy();
+  });
+
+  it('opens Clear all on Shift+Delete and toggles Select mode on Shift+/', () => {
+    press('s');
+    press('w');
+    expect(planned()).toBe('2 of 14 steps planned');
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', code: 'Slash', shiftKey: true, bubbles: true, cancelable: true }));
+    });
+    expect(container.textContent).toContain('Tap the steps you want to delete.');
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', code: 'Slash', shiftKey: true, bubbles: true, cancelable: true }));
+    });
+    expect(container.textContent).not.toContain('Tap the steps you want to delete.');
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', shiftKey: true, bubbles: true, cancelable: true }));
+    });
+    expect(container.textContent).toContain('Are you sure?');
+    expect(document.activeElement?.textContent).toBe('Keep');
+    press('d');
+    expect(document.activeElement?.textContent).toBe('Yes, clear');
+    press('a');
+    expect(document.activeElement?.textContent).toBe('Keep');
+    press('ArrowRight');
+    expect(document.activeElement?.textContent).toBe('Yes, clear');
+    click('Yes, clear');
+    expect(planned()).toBe('0 of 14 steps planned');
+  });
+
+  it('navigates Select mode with WASD/arrows, toggles with Enter, and deletes on Backspace', () => {
+    press('s');
+    press('w');
+    press('a');
+    expect(planned()).toBe('3 of 14 steps planned');
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', code: 'Slash', shiftKey: true, bubbles: true, cancelable: true }));
+    });
+    button('Step 1: down').focus();
+    press('d');
+    expect(document.activeElement).toBe(button('Step 2: up'));
+    press('Enter');
+    expect(button('Step 2: up, marked to delete')).toBeTruthy();
+    press('Backspace');
+
+    expect(planned()).toBe('2 of 14 steps planned');
+    expect(button('Step 1: down')).toBeTruthy();
+    expect(button('Step 2: left')).toBeTruthy();
+  });
+});

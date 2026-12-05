@@ -146,6 +146,7 @@ export function Timeline({ plan, par, selected, current, caughtAt, disabled, onS
             <li key={i}>
               <button
                 type="button"
+                data-slot-index={i}
                 className={cls}
                 disabled={!action || disabled}
                 aria-pressed={isPressed}

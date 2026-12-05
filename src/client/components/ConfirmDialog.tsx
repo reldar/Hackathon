@@ -63,7 +63,21 @@ export function ConfirmDialog({ title, message, confirmLabel, cancelLabel, onCon
       if (e.key === 'Escape') {
         e.preventDefault();
         onCancelRef.current();
-      } else if (e.key === 'Tab') {
+      } else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        e.preventDefault();
+        cancelRef.current?.focus();
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        e.preventDefault();
+        confirmRef.current?.focus();
+      } else if (
+        e.key === 'Tab' ||
+        e.key === 'ArrowUp' ||
+        e.key === 'ArrowDown' ||
+        e.key === 'w' ||
+        e.key === 'W' ||
+        e.key === 's' ||
+        e.key === 'S'
+      ) {
         e.preventDefault();
         (document.activeElement === cancelRef.current ? confirmRef.current : cancelRef.current)?.focus();
       }

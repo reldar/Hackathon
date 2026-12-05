@@ -82,17 +82,81 @@ function stateAt(
   };
 }
 
+const CONFETTI_PALETTE: ReadonlyArray<readonly [string, string]> = [
+  [color.escape500, color.amber400],
+  [color.amber400, color.sand50],
+  [color.pack500, color.raptor500],
+  [color.mint500, color.fern200],
+  [color.fern400, color.ranger500],
+  [color.white, color.sand200],
+];
+
+const CONFETTI_SHAPES = ['rect', 'rect', 'rect', 'square', 'rect', 'ribbon', 'circle', 'rect', 'square', 'ribbon'] as const;
+
+function hash01(seed: number): number {
+  const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
+  return x - Math.floor(x);
+}
+
+/**
+ * Real-life party-popper paper confetti physics:
+ * explosive upward-biased launch cone -> strong exponential air drag -> buoyant low-terminal flutter
+ * with coupled sideways pendulum rock and 3D end-over-end tumbling.
+ */
 function confettiAt(tile: Coord, t: number): LeafConfettiParticle[] {
-  const palette = [color.fern400, color.mint500, color.escape500];
-  // Deterministic burst: 14 leaves fan out from the helipad and fall.
-  return Array.from({ length: 14 }, (_, i) => {
-    const angle = (i / 14) * Math.PI * 2;
-    const r = 2.2 * easeOut(t);
+  const progress = clamp01(t);
+  const sec = progress * 0.9; // ~900 ms active flight over the board
+  const count = 52;
+
+  return Array.from({ length: count }, (_, i) => {
+    const r1 = hash01(i * 3 + 1);
+    const r2 = hash01(i * 3 + 2);
+    const r3 = hash01(i * 3 + 3);
+    const r4 = hash01(i * 5 + 7);
+
+    // Upward party-popper spray cone (-164 deg .. -16 deg) fanning generously around the helicopter
+    const spreadAngle = -Math.PI * 0.91 + r1 * (Math.PI * 0.82);
+    const speed = 5.0 + r2 * 8.4; // tiles/sec initial pop impulse
+    const vx0 = Math.cos(spreadAngle) * speed;
+    const vy0 = Math.sin(spreadAngle) * speed - (1.8 + r3 * 2.6);
+
+    // Paper aerodynamics: strong air drag kills launch impulse fast, then gentle terminal drift down
+    const drag = 3.2 + r4 * 2.0;
+    const dragIntegral = (1 - Math.exp(-drag * sec)) / drag;
+    const terminalFall = 1.85 + r3 * 1.4; // slow buoyant paper descent (tiles/sec)
+    const fallY = terminalFall * Math.max(0, sec - dragIntegral * 0.72);
+
+    // Coupled aerodynamic leaf-flutter sway as pieces slow down near apex & descend
+    const flutterRamp = clamp01((progress - 0.14) / 0.36);
+    const flutterFreq = 7.5 + r2 * 6.5;
+    const flutterPhase = r1 * Math.PI * 2;
+    const flutterAmp = (0.14 + r4 * 0.22) * flutterRamp;
+    const swayX = Math.sin(flutterFreq * sec + flutterPhase) * flutterAmp;
+    const bankAngle = Math.cos(flutterFreq * sec + flutterPhase) * 0.65 * flutterRamp;
+
+    // 3D tumbling flip + spin
+    const shape = CONFETTI_SHAPES[i % CONFETTI_SHAPES.length]!;
+    const tilt = r3 * Math.PI * 2 + (8.5 + r4 * 9.5) * sec;
+    const spin = (r1 - 0.5) * 6.5 * dragIntegral;
+    const angle = spreadAngle + Math.PI * 0.5 + spin + bankAngle;
+
+    // Individual staggered tail fade so pieces finish naturally instead of vanishing together
+    const fadeStart = 0.66 + r4 * 0.16;
+    const alpha = progress < fadeStart ? 1 : clamp01((1 - progress) / Math.max(0.08, 1 - fadeStart));
+    const scale = 0.88 + r2 * 0.5; // 0.88x..1.38x depth variation
+    const [front, back] = CONFETTI_PALETTE[i % CONFETTI_PALETTE.length]!;
+
     return {
-      x: tile.x + 0.5 + Math.cos(angle) * r,
-      y: tile.y + 0.5 + Math.sin(angle) * r * 0.6 + t * t * 2,
-      angle: angle + t * 6,
-      color: palette[i % palette.length]!,
+      x: tile.x + 0.5 + vx0 * dragIntegral + swayX,
+      y: tile.y + 0.45 + vy0 * dragIntegral + fallY,
+      angle,
+      color: front,
+      backColor: back,
+      shape,
+      tilt,
+      scale,
+      radius: scale,
+      alpha,
     };
   });
 }
@@ -269,7 +333,7 @@ export function computePlaybackFrame(
         playerVisualState: 'escaped',
         hidePlayer: !reducedMotion && t >= 0.55,
         helicopter: { tile: level.helipad, progress: reducedMotion ? 1 : t },
-        confetti: reducedMotion || t < 0.55 ? [] : confettiAt(level.helipad, (t - 0.55) / 0.45),
+        confetti: reducedMotion || t < 0.42 ? [] : confettiAt(level.helipad, (t - 0.42) / 0.58),
       },
       phase: done ? 'done' : 'escaped',
       step: last.step,
@@ -441,6 +505,8 @@ export interface PlaybackControllerOptions {
   readonly onDone: () => void;
   /** Optional per-step hook (step sounds, M7). */
   readonly onStep?: (trace: StepTrace) => void;
+  /** Optional hook fired once right as the outcome celebration/catch sequence starts (for synced win audio). */
+  readonly onOutcome?: () => void;
   /** Checkpoint replay: steps `1..fastThroughStep` zip by at fast speed, then normal speed resumes. */
   readonly fastThroughStep?: number;
 }
@@ -464,6 +530,7 @@ export function createPlaybackController(opts: PlaybackControllerOptions): Playb
   let elapsed = 0; // in "playback ms" at current speed
   let lastNow: number | null = null;
   let lastStep = 0;
+  let outcomeFired = false;
 
   const timing = (): PlaybackTiming => ({
     stepMs: fast ? motion.stepFastMs : motion.stepMs,
@@ -491,6 +558,10 @@ export function createPlaybackController(opts: PlaybackControllerOptions): Playb
       for (let s = lastStep + 1; s <= frame.step; s += 1) opts.onStep(opts.result.steps[s - 1]!);
     }
     lastStep = Math.max(lastStep, frame.step);
+    if (!outcomeFired && (frame.phase === 'escaped' || frame.phase === 'caught')) {
+      outcomeFired = true;
+      opts.onOutcome?.();
+    }
     opts.onFrame(frame);
     if (frame.done) {
       stopped = true;

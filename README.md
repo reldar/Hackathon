@@ -65,10 +65,12 @@ Client and server execute the exact same pure simulation module (`src/shared/sim
 
 | Key | Action |
 |---|---|
-| `ArrowUp` / `ArrowDown` / `ArrowLeft` / `ArrowRight` | Add directional step (or replace selected slot) |
+| `ArrowUp` / `ArrowDown` / `ArrowLeft` / `ArrowRight` or `W` / `A` / `S` / `D` | Add directional step (or replace selected slot) |
 | `H` or `Space` | Add **Hide/Wait** step |
 | `Enter` | **Run** plan |
 | `Backspace` | Remove last step (or selected slot) |
+| `Shift + Delete` | Open **Clear all** confirmation |
+| `Shift + /` | Toggle **Select** mode |
 | `R` | **Rewind** back to planning |
 | `Esc` | Close open card or modal |
 

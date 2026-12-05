@@ -692,10 +692,15 @@ describe('Web Audio procedural synth (M7 · src/client/audio/synth.ts)', () => {
       expect(backpack.maxDuration).toBeGreaterThanOrEqual(0.28);
       expect(backpack.maxDuration).toBeLessThanOrEqual(0.35);
 
-      // 13a. playEscaped(false): helicopter whirr + 3 ascending jingle notes (~1.5 s)
+      // 13a. playEscaped(false): helicopter whirr + confetti pop + 4-note fanfare chord (~1.5 s)
       const escapedNormal = runCue((e) => e.playEscaped(false));
-      expect(escapedNormal.fakeCtx.bufferSources.length).toBeGreaterThanOrEqual(5);
-      expect(escapedNormal.fakeCtx.oscillators.length).toBeGreaterThanOrEqual(3);
+      expect(escapedNormal.fakeCtx.bufferSources.length).toBeGreaterThanOrEqual(10);
+      expect(escapedNormal.fakeCtx.oscillators.length).toBeGreaterThanOrEqual(12);
+      const confettiPop = escapedNormal.fakeCtx.oscillators.find((o) => {
+        const ev = o.frequency.events;
+        return o.type === 'sine' && ev.length >= 2 && ev[0]!.value === 240 && ev[1]!.value === 920;
+      });
+      expect(confettiPop).toBeDefined();
       expect(escapedNormal.maxDuration).toBeGreaterThanOrEqual(1.45);
       expect(escapedNormal.maxDuration).toBeLessThanOrEqual(1.56);
 

@@ -37,6 +37,8 @@ export interface PlayScreenProps {
   readonly onDayChanged?: () => void;
   /** Syncs updated server-verified daily progress back to the app shell (streak, heatmap unlock). */
   readonly onProgressChange?: (progress: UserDailyProgress) => void;
+  /** Optional callback to go back to the previous screen (triggered by Esc when idle). */
+  readonly onBack?: () => void;
   /** True while an app-level modal (How to play / Park guide) is open or lazy-loading. */
   readonly modalOpen?: boolean;
 }
@@ -44,7 +46,21 @@ export interface PlayScreenProps {
 type Phase = 'plan' | 'run' | 'result';
 
 const KEY_ACTIONS: Record<string, Action> = {
-  ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R', h: 'HIDE', H: 'HIDE', ' ': 'HIDE',
+  ArrowUp: 'U',
+  ArrowDown: 'D',
+  ArrowLeft: 'L',
+  ArrowRight: 'R',
+  w: 'U',
+  W: 'U',
+  s: 'D',
+  S: 'D',
+  a: 'L',
+  A: 'L',
+  d: 'R',
+  D: 'R',
+  h: 'HIDE',
+  H: 'HIDE',
+  ' ': 'HIDE',
 };
 
 const PLAY_CSS = `
@@ -99,7 +115,7 @@ function isValidHeatmapResponse(data: unknown): data is HeatmapResponse {
 }
 
 /** Plan → preview → run → result → rewind loop (M2 · R10–R12, BG §10.3–10.4, §11.4). */
-export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, modalOpen = false }: PlayScreenProps) {
+export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, onBack, modalOpen = false }: PlayScreenProps) {
   const level = daily.level;
   const isPractice = daily.isPractice;
   const initial = useMemo(() => createInitialState(level), [level]);
@@ -210,6 +226,15 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, mod
     setMessage(null);
     setPicked(new Set());
   }, [phase, plan.length, cancelRewind]);
+
+  const isSelecting = picked !== null;
+  useEffect(() => {
+    if (!isSelecting) return;
+    const id = window.requestAnimationFrame(() => {
+      document.querySelector<HTMLButtonElement>('[data-slot-index="0"]')?.focus();
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [isSelecting]);
 
   const cancelSelecting = useCallback(() => setPicked(null), []);
 
@@ -370,6 +395,7 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, mod
     phaseRef.current = 'run';
     setPhase('run');
     soundEngine.playRunStart();
+    let outcomeSoundPlayed = false;
     controllerRef.current = createPlaybackController({
       level,
       initial,
@@ -383,9 +409,19 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, mod
           soundEngine.playStepTrace(trace, fastRef.current ? motion.stepFastMs : motion.stepMs);
         }
       },
+      onOutcome: () => {
+        // Start victory helicopter + confetti pop + fanfare right as the escape celebration begins.
+        if (!skippingRef.current && !outcomeSoundPlayed && local.escaped) {
+          outcomeSoundPlayed = true;
+          soundEngine.playOutcome(local, level.par);
+        }
+      },
       onDone: () => {
         skippingRef.current = false;
-        soundEngine.playOutcome(local, level.par);
+        if (!outcomeSoundPlayed) {
+          outcomeSoundPlayed = true;
+          soundEngine.playOutcome(local, level.par);
+        }
         void applied.then((outcome) => {
           // Ignore stale/cancelled runs (e.g. player rewound while /api/run was still in flight).
           if (!mountedRef.current || runSeqRef.current !== runSeq) return;
@@ -526,7 +562,7 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, mod
     void openHeatmap();
   }, [rewind, openHeatmap]);
 
-  // Desktop keyboard: arrows, H/Space, Enter, Backspace, R, Esc.
+  // Desktop keyboard: arrows / WASD, H / Space, Enter, Backspace, Shift+Delete, Shift+/, R, Esc.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || lbOpen || modalOpen) return;
@@ -539,33 +575,86 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, mod
       ) {
         return;
       }
-      const onButton = e.target instanceof HTMLButtonElement;
-      if (onButton && (e.key === 'Enter' || e.key === ' ')) return; // let the focused button click
       if (phase === 'result') {
         if (e.key === 'r' || e.key === 'R') rewind();
+        else if (e.key === 'Escape') {
+          e.preventDefault();
+          onBack?.();
+        }
         return;
       }
+      if (picked) {
+        if (e.target instanceof HTMLButtonElement && e.target.closest('.dd-timeline-tools') && (e.key === 'Enter' || e.key === ' ')) {
+          return;
+        }
+        if ((e.shiftKey && (e.key === '?' || e.key === '/' || e.code === 'Slash')) || e.key === 'Escape') {
+          e.preventDefault();
+          cancelSelecting();
+          return;
+        }
+        if (e.key === 'Backspace') {
+          e.preventDefault();
+          if (picked.size > 0) deletePicked();
+          return;
+        }
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          const rawIdx = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.slotIndex : undefined;
+          const idx = rawIdx !== undefined ? Number(rawIdx) : 0;
+          if (idx >= 0 && idx < plan.length) {
+            document.querySelector<HTMLButtonElement>(`[data-slot-index="${idx}"]`)?.focus();
+            selectSlot(idx);
+          }
+          return;
+        }
+        const dir = KEY_ACTIONS[e.key];
+        if (dir && dir !== 'HIDE' && plan.length > 0) {
+          e.preventDefault();
+          const rawIdx = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.slotIndex : undefined;
+          const cur = rawIdx !== undefined ? Number(rawIdx) : 0;
+          let next = cur;
+          if (dir === 'L') next = Math.max(0, cur - 1);
+          else if (dir === 'R') next = Math.min(plan.length - 1, cur + 1);
+          else if (dir === 'U') next = cur - 7 >= 0 ? cur - 7 : cur;
+          else if (dir === 'D') next = cur + 7 < plan.length ? cur + 7 : cur;
+          document.querySelector<HTMLButtonElement>(`[data-slot-index="${next}"]`)?.focus();
+        }
+        return;
+      }
+      const onButton = e.target instanceof HTMLButtonElement;
+      if (onButton && (e.key === 'Enter' || (e.key === ' ' && !e.target.closest('.dd-keys')))) return; // let focused non-pad buttons click
       const action = KEY_ACTIONS[e.key];
       if (action) {
         e.preventDefault();
         addAction(action);
       } else if (e.key === 'Enter') {
         run();
+      } else if (e.shiftKey && (e.key === 'Backspace' || e.key === 'Delete')) {
+        e.preventDefault();
+        askClearAll();
       } else if (e.key === 'Backspace') {
         e.preventDefault();
         if (picked) deletePicked();
         else undoLastStep();
+      } else if (e.shiftKey && (e.key === '?' || e.key === '/' || e.code === 'Slash')) {
+        e.preventDefault();
+        if (picked) cancelSelecting();
+        else startSelecting();
       } else if (e.key === 'Escape') {
         if (confirmingClear) keepPlan();
         else if (picked) cancelSelecting();
-        else setSelected(null);
+        else if (selected !== null) setSelected(null);
+        else {
+          e.preventDefault();
+          onBack?.();
+        }
       } else if ((e.key === 'r' || e.key === 'R') && phase === 'run') {
         rewind();
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [phase, lbOpen, modalOpen, addAction, run, undoLastStep, rewind, picked, deletePicked, cancelSelecting, confirmingClear, keepPlan]);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [phase, lbOpen, modalOpen, plan.length, selected, addAction, run, undoLastStep, rewind, onBack, picked, selectSlot, deletePicked, startSelecting, cancelSelecting, confirmingClear, askClearAll, keepPlan]);
 
   const line =
     phase === 'plan'

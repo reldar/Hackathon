@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { formatDailyPlayersLabel, MICROCOPY, TAGLINES, WORDMARK } from '../../brand/copy';
 import { DashPrintMark } from '../components/Icons';
 import { SplashParkScene } from '../components/SplashParkScene';
@@ -9,6 +10,8 @@ export interface StartScreenProps {
   readonly darkFrame: boolean;
   /** Optional weekday mood label (e.g. "Morning mist", "Dusk") shown subtly beneath the park scene (BG §11.6). */
   readonly moodLabel?: string;
+  /** True while an app-level modal (How to play / Park guide) is open or lazy-loading. */
+  readonly modalOpen?: boolean;
   readonly onStart: () => void;
   readonly onPractice: () => void;
 }
@@ -146,7 +149,23 @@ const START_CSS = `
 `;
 
 /** First screen (M3/M8 · R10, BG §7.4, §11.3, §11.6): cohesive hero up top, one Start button in the thumb zone. */
-export function StartScreen({ playerCount, darkFrame, moodLabel, onStart, onPractice }: StartScreenProps) {
+export function StartScreen({ playerCount, darkFrame, moodLabel, modalOpen = false, onStart, onPractice }: StartScreenProps) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || modalOpen) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]')) {
+        return;
+      }
+      if (e.target instanceof HTMLButtonElement) return; // let focused button (Start, Practice, header icons) handle Enter/Space
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onStart();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [modalOpen, onStart]);
+
   return (
     <section className="dd-start" aria-labelledby="dd-title">
       <style>{START_CSS}</style>

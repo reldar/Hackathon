@@ -2434,8 +2434,23 @@ export function drawHelicopter(
   ctx.restore();
 }
 
+export type ConfettiShape = 'rect' | 'square' | 'ribbon' | 'circle';
+
+export interface ConfettiPieceStyle {
+  readonly shape?: ConfettiShape;
+  /** 3D tumble phase in radians; `cos(tilt)` foreshortens the paper and flips between front/back colors. */
+  readonly tilt?: number;
+  /** Reverse-side paper color shown when `cos(tilt) < 0`. */
+  readonly backColor?: string;
+  /** Relative size scale (`0.65..1.35`, defaults to `1`). */
+  readonly scale?: number;
+  /** Fade opacity (`0..1`, defaults to `1`). */
+  readonly alpha?: number;
+}
+
 /**
- * Draws a single rounded leaf confetti piece for the Escaped celebration (BG §12.3).
+ * Draws a single realistic tumbling paper confetti piece (`rect`, `square`, `ribbon`, or `circle`)
+ * with 3D flip foreshortening, two-sided paper color, subtle light catch, and crisp Sticker Park edge.
  */
 export function drawLeafConfettiPiece(
   ctx: CanvasRenderingContext2D,
@@ -2444,16 +2459,95 @@ export function drawLeafConfettiPiece(
   tile: number,
   angleRad: number,
   fillColor: string,
+  styleOrScale: ConfettiPieceStyle | number = 1,
+  legacyAlpha: number = 1,
 ): void {
-  const s = tile / board.artBase;
+  const style: ConfettiPieceStyle =
+    typeof styleOrScale === 'number'
+      ? { scale: styleOrScale, alpha: legacyAlpha }
+      : styleOrScale;
+
+  const clampedAlpha = Math.max(0, Math.min(1, style.alpha ?? 1));
+  if (clampedAlpha <= 0) return;
+
+  const shape: ConfettiShape = style.shape ?? 'rect';
+  const s = (tile / board.artBase) * Math.max(0.45, style.scale ?? 1);
+  const tilt = style.tilt ?? 0;
+  const flip = Math.cos(tilt);
+  const absFlip = Math.abs(flip);
+  const activeFill = flip < 0 && style.backColor ? style.backColor : fillColor;
+  const edgeWidth = Math.max(0.65, 0.85 * (tile / board.artBase));
+
   ctx.save();
+  ctx.globalAlpha *= clampedAlpha;
   ctx.translate(x, y);
   ctx.rotate(angleRad);
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 4.5 * s, 2.4 * s, 0, 0, Math.PI * 2);
-  ctx.fillStyle = fillColor;
+
+  if (shape === 'ribbon') {
+    // Curled serpentine party-popper streamer that twists in 3D space
+    const len = 9.5 * s;
+    const wave = (2.1 + 1.1 * Math.sin(tilt)) * s;
+    const thickness = Math.max(1.4, (1.5 + 1.1 * absFlip) * s);
+
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.5, -wave * 0.45);
+    ctx.bezierCurveTo(-len * 0.16, -wave, len * 0.16, wave, len * 0.5, wave * 0.45);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = thickness + edgeWidth * 1.1;
+    ctx.strokeStyle = 'rgba(16, 41, 31, 0.34)';
+    ctx.stroke();
+
+    ctx.lineWidth = thickness;
+    ctx.strokeStyle = activeFill;
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  if (shape === 'circle') {
+    // Punched paper dot that tilts cleanly in 3D without turning into a pointy leaf
+    const r = Math.max(1.6, 2.75 * s);
+    ctx.scale(1, 0.28 + 0.72 * absFlip);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = activeFill;
+    ctx.fill();
+    ctx.lineWidth = edgeWidth;
+    ctx.strokeStyle = 'rgba(16, 41, 31, 0.38)';
+    ctx.stroke();
+
+    if (absFlip > 0.75) {
+      ctx.beginPath();
+      ctx.arc(-r * 0.25, -r * 0.25, r * 0.28, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // Classic fluttering paper confetti slip ('rect') or punched tissue square ('square')
+  const w = (shape === 'square' ? 5.2 : 8.2) * s;
+  const h = (shape === 'square' ? 5.2 : 3.8) * s;
+  const foreshorten = Math.max(0.16, absFlip);
+  ctx.scale(1, foreshorten);
+
+  // Subtle slight parallelogram shear when nearly edge-on for tactile paper curl
+  const corner = Math.min(0.8 * s, h * 0.22);
+  roundedRectPath(ctx, -w * 0.5, -h * 0.5, w, h, corner);
+  ctx.fillStyle = activeFill;
   ctx.fill();
-  applyStickerStroke(ctx, tile, false, color.canopy900, 0.55);
+
+  // Crisp light catch across the flat paper face when angled toward overhead light
+  if (absFlip > 0.78 && flip > 0) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.fillRect(-w * 0.44, -h * 0.42, w * 0.88, h * 0.32);
+  }
+
+  ctx.lineWidth = edgeWidth;
+  ctx.strokeStyle = 'rgba(16, 41, 31, 0.38)';
   ctx.stroke();
+
   ctx.restore();
 }

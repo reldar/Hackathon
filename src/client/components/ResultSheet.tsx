@@ -3,6 +3,7 @@ import { formatSafeSoFarHeadline, MICROCOPY, pickCaughtMessage, pickEscapedMessa
 import { isSafePartialRun } from '../../shared/sim';
 import type { LevelDefinition, SimulationResult, UserDailyProgress } from '../../shared/types';
 import { RotateCcw } from './Icons';
+import { ConfettiOverlay } from './ConfettiOverlay';
 import { ShareButton } from './ShareButton';
 
 export interface ResultSheetProps {
@@ -99,6 +100,7 @@ export function ResultSheet({
   return (
     <div className="dd-scrim">
       <style>{SHEET_CSS}</style>
+      {escaped && !isSafePartialRun(result) && <ConfettiOverlay />}
       <section className="dd-sheet" role="dialog" aria-modal="true" data-result-sheet="true" aria-labelledby="dd-result-banner" aria-live="assertive">
         {isSafePartialRun(result) && onKeepGoing ? (
           <>

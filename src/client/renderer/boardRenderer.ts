@@ -57,6 +57,7 @@ import {
   hexToRgba,
   roundedRectPath,
   strokeForTile,
+  type ConfettiShape,
   type DinoVisualState,
   type PlayerVisualState,
 } from './sprites';
@@ -113,10 +114,22 @@ export interface LeafConfettiParticle {
   readonly x: number;
   /** Vertical position in normalized grid coordinates (`0..8`). */
   readonly y: number;
-  /** Rotation angle in radians. */
+  /** In-plane rotation angle in radians. */
   readonly angle: number;
-  /** Token fill color (`fern-400`, `mint-500`, `escape-500`). */
+  /** Front paper face token color. */
   readonly color: string;
+  /** Optional reverse paper face token color revealed during 3D flips. */
+  readonly backColor?: string;
+  /** Real-life paper shape (`rect`, `square`, `ribbon`, or `circle`). */
+  readonly shape?: ConfettiShape;
+  /** 3D tumble phase in radians for realistic paper flipping foreshortening. */
+  readonly tilt?: number;
+  /** Optional relative size scale (`0.65..1.35`, defaults to `1`). */
+  readonly scale?: number;
+  /** Backwards-compatible alias for `scale`. */
+  readonly radius?: number;
+  /** Optional fade opacity (`0..1`, defaults to `1`). */
+  readonly alpha?: number;
 }
 
 export interface CrossFadeEffect {
@@ -1050,17 +1063,16 @@ function drawEffectsLayer(
     drawHelicopter(ctx, heliX, heliY, tilePx, progress, reducedMotion);
   }
 
-  // 6. Leaf confetti pieces (strictly disabled when `reducedMotion` is true, BG §12.4)
+  // 6. Realistic 3D tumbling paper confetti burst (strictly disabled when `reducedMotion` is true, BG §12.4)
   if (!reducedMotion && effects.confetti && effects.confetti.length > 0) {
     for (const piece of effects.confetti) {
-      drawLeafConfettiPiece(
-        ctx,
-        piece.x * tilePx,
-        piece.y * tilePx,
-        tilePx,
-        piece.angle,
-        piece.color,
-      );
+      drawLeafConfettiPiece(ctx, piece.x * tilePx, piece.y * tilePx, tilePx, piece.angle, piece.color, {
+        ...(piece.shape !== undefined ? { shape: piece.shape } : {}),
+        ...(piece.tilt !== undefined ? { tilt: piece.tilt } : {}),
+        ...(piece.backColor !== undefined ? { backColor: piece.backColor } : {}),
+        scale: piece.scale ?? piece.radius ?? 1,
+        alpha: piece.alpha ?? 1,
+      });
     }
   }
 }

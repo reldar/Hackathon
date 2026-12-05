@@ -496,7 +496,7 @@ export function App() {
     setMuted(nextMuted);
   };
 
-  const goBack = () => {
+  const goBack = useCallback(() => {
     soundEngine.stopAll();
     if (screen === 'play' && practice) {
       setScreen('archive');
@@ -504,7 +504,23 @@ export function App() {
       setScreen('start');
     }
     setPractice(null);
-  };
+  }, [screen, practice]);
+
+  useEffect(() => {
+    if (screen !== 'archive' || infoOpen || parkGuideOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]')) {
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        goBack();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [screen, infoOpen, parkGuideOpen, goBack]);
 
   return (
     <>
@@ -572,6 +588,7 @@ export function App() {
             {...(dailyState?.dailyPlayerCount !== undefined ? { playerCount: dailyState.dailyPlayerCount } : {})}
             darkFrame={frameTheme.isDarkFrame}
             moodLabel={frameTheme.moodLabel}
+            modalOpen={infoOpen || parkGuideOpen}
             onStart={() => {
               soundEngine.unlock();
               setScreen('play');
@@ -605,6 +622,7 @@ export function App() {
                 daily={playing}
                 onToast={setToast}
                 onDayChanged={reloadAfterDayChange}
+                onBack={goBack}
                 modalOpen={infoOpen || parkGuideOpen}
                 {...(!playing.isPractice
                   ? {
