@@ -73,7 +73,6 @@ Client and server execute the exact same pure simulation module (`src/shared/sim
 | `Backspace` | **Undo** last step (or delete marked steps in **Select** mode) |
 | `Shift + Delete` / `Shift + Backspace` | Open **Clear all** confirmation |
 | `Shift + /` (`?`) | Toggle **Select** mode |
-| `R` | **Rewind** during/after a run |
 | `Esc` | Close modal/dialog, exit **Select** mode, clear preview, or go **Back** |
 
 ## Architecture
