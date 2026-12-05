@@ -48,7 +48,7 @@ export const MICROCOPY = {
   hideButton: 'Hide/Wait',
   undoButton: 'Undo',
   howToPlayButton: 'How to play',
-  practiceOlderParks: 'Practice older parks',
+  practiceOlderParks: 'Tutorial & practice',
   tryForFewerSteps: 'Try for fewer steps',
 
   // Planning & board hints/feedback
@@ -94,8 +94,15 @@ export const MICROCOPY = {
   dayChangedReloadToast: "A new park opened but didn't load. Reload to play it.",
   runMismatchToast: 'The park ranger saw that run differently. Showing the official result.',
 
-  // Practice & streaks (BG §14.6)
+  // Practice, tutorial, events & streaks (BG §14.6)
   practiceBanner: "Practice · doesn't count for today's leaderboard",
+  tutorialPlayBanner: 'Tutorial practice · works offline',
+  tutorialSectionTitle: 'Tutorial & practice',
+  tutorialSectionHint: "7 hand-made parks from easy to hard. Works offline and doesn't count for today's leaderboard.",
+  recentDailyParksTitle: 'Recent daily parks',
+  sundaySafariBadge: 'Sunday Safari · 2x points',
+  sundaySafariBanner: 'Sunday Safari · Extra hard · 2x points',
+  loadingParkToast: 'Could not open that park. Try a tutorial park instead.',
   streakReset: "Streak reset. Today's a good day to start one.",
 
   // Share flow (BG §14.6)
@@ -120,6 +127,21 @@ export function formatParkLabel(parkNumber: number): string {
 /** Formats an archive/practice park label (`Park #003 · Practice`, BG §3.2). */
 export function formatPracticeParkLabel(parkNumber: number): string {
   return `${formatParkLabel(parkNumber)} · Practice`;
+}
+
+/** Formats an offline tutorial sample park label (`Tutorial #001`). */
+export function formatTutorialParkLabel(index: number): string {
+  return `Tutorial #${formatParkNumber(index)}`;
+}
+
+/** Formats earned Ranger Points on an escaped run (`+260 pts`). */
+export function formatPointsEarned(points: number): string {
+  return `+${Math.max(0, Math.trunc(points)).toLocaleString('en-US')} pts`;
+}
+
+/** Formats cumulative Ranger Points (`1,240 pts`). */
+export function formatTotalPointsLabel(points: number): string {
+  return `${Math.max(0, Math.trunc(points)).toLocaleString('en-US')} pts`;
 }
 
 /** Formats a par badge or chip (`Par 11`). */

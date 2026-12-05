@@ -10,6 +10,7 @@ import {
   heatKey,
   isInBounds,
   lbKey,
+  pointsKey,
   streakKey,
   toCoordKey,
   type AttemptHistoryEntry,
@@ -18,6 +19,7 @@ import {
   type SimulationResult,
   type UserDailyProgress,
 } from '../shared/types';
+import { calculateEscapePoints, getLevelPointsMultiplier } from '../shared/scoring';
 import { isSafePartialRun } from '../shared/sim';
 
 // ---------------------------------------------------------------------------
@@ -411,6 +413,12 @@ function sanitizeCatchTiles(raw: unknown): Coord[] {
   return unique;
 }
 
+function parseNonNegativeInt(raw: string | undefined): number {
+  if (!raw) return 0;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : 0;
+}
+
 export async function safeReadUserProgress(
   redis: RedisLike,
   dayKey: string,
@@ -421,9 +429,10 @@ export async function safeReadUserProgress(
   if (!username) return EMPTY_PROGRESS;
 
   try {
-    const [rawBest, rawStreak] = await Promise.all([
+    const [rawBest, rawStreak, rawPoints] = await Promise.all([
       redis.get(bestKey(dayKey, username)),
       redis.get(streakKey(username)),
+      redis.get(pointsKey(username)),
     ]);
 
     const activeStreak = computeActiveStreak(
@@ -431,9 +440,14 @@ export async function safeReadUserProgress(
       dayKey,
       yesterdayKey,
     );
+    const totalPoints = parseNonNegativeInt(rawPoints);
 
     if (!rawBest) {
-      return { ...EMPTY_PROGRESS, streak: activeStreak };
+      return {
+        ...EMPTY_PROGRESS,
+        streak: activeStreak,
+        ...(totalPoints > 0 ? { totalPoints } : {}),
+      };
     }
 
     const parsed = JSON.parse(rawBest) as Partial<UserDailyProgress>;
@@ -442,6 +456,12 @@ export async function safeReadUserProgress(
       typeof parsed.bestSteps === 'number' && Number.isFinite(parsed.bestSteps)
         ? Math.trunc(parsed.bestSteps)
         : null;
+    const pointsEarned =
+      typeof parsed.pointsEarned === 'number' &&
+      Number.isFinite(parsed.pointsEarned) &&
+      parsed.pointsEarned > 0
+        ? Math.trunc(parsed.pointsEarned)
+        : 0;
 
     let rank =
       typeof parsed.rank === 'number' && Number.isFinite(parsed.rank)
@@ -475,6 +495,8 @@ export async function safeReadUserProgress(
       streak: activeStreak,
       attemptHistory: sanitizeAttemptHistory(parsed.attemptHistory),
       catchTiles: sanitizeCatchTiles(parsed.catchTiles),
+      ...(pointsEarned > 0 ? { pointsEarned } : {}),
+      ...(totalPoints > 0 ? { totalPoints } : {}),
     };
   } catch {
     return EMPTY_PROGRESS;
@@ -552,12 +574,14 @@ export async function recordDailyRunInRedis(
     for (let attempt = 0; attempt < RECORD_RUN_MAX_TX_ATTEMPTS; attempt += 1) {
       const tx = await redis.watch(best);
       let rawStreak: string | undefined;
+      let rawPoints: string | undefined;
       let prevParsed: Partial<UserDailyProgress> | null;
       try {
         let rawBest: string | undefined;
-        [rawBest, rawStreak] = await Promise.all([
+        [rawBest, rawStreak, rawPoints] = await Promise.all([
           redis.get(best),
           redis.get(streakKey(username)),
+          redis.get(pointsKey(username)),
         ]);
         prevParsed = rawBest ? (JSON.parse(rawBest) as Partial<UserDailyProgress>) : null;
       } catch (error) {
@@ -567,6 +591,14 @@ export async function recordDailyRunInRedis(
       }
 
       const storedStreak = parseStreakRecord(rawStreak);
+      const prevTotalPoints = parseNonNegativeInt(rawPoints);
+      const prevPointsEarned =
+        prevParsed &&
+        typeof prevParsed.pointsEarned === 'number' &&
+        Number.isFinite(prevParsed.pointsEarned) &&
+        prevParsed.pointsEarned > 0
+          ? Math.trunc(prevParsed.pointsEarned)
+          : 0;
 
       const prevAttempts =
         prevParsed &&
@@ -604,6 +636,9 @@ export async function recordDailyRunInRedis(
       let newLeaderboardScore: number | null = null;
       let nextStreakRecord: StreakRecord | null = null;
       let newHeatTile: string | null = null;
+      let pointsEarned = prevPointsEarned;
+      let nextTotalPoints = prevTotalPoints;
+      let pointsDelta = 0;
 
       if (result.escaped) {
         escaped = true;
@@ -614,6 +649,19 @@ export async function recordDailyRunInRedis(
         }
         nextStreakRecord = computeNextEscapeStreak(storedStreak, dayKey, yesterdayKey);
         streak = nextStreakRecord.count;
+
+        const candidatePoints = calculateEscapePoints({
+          escaped: true,
+          stepsUsed: result.stepsUsed,
+          par: todayLevel.par,
+          catchesCount,
+          pointsMultiplier: getLevelPointsMultiplier(todayLevel),
+        });
+        if (candidatePoints > pointsEarned) {
+          pointsDelta = candidatePoints - pointsEarned;
+          pointsEarned = candidatePoints;
+          nextTotalPoints = prevTotalPoints + pointsDelta;
+        }
       } else if (isSafePartialRun(result)) {
         // "Safe so far" (plan ran out early, no catch): an attempt, but not eaten and no share square.
       } else {
@@ -645,9 +693,11 @@ export async function recordDailyRunInRedis(
         streak,
         attemptHistory: cappedAttemptHistory,
         catchTiles,
+        ...(pointsEarned > 0 ? { pointsEarned } : {}),
+        ...(nextTotalPoints > 0 ? { totalPoints: nextTotalPoints } : {}),
       };
 
-      // Per-day keys expire after DAILY_KEY_TTL_SECONDS; the cross-day streak key is kept.
+      // Per-day keys expire after DAILY_KEY_TTL_SECONDS; cross-day streak & points keys are kept.
       await tx.multi();
       await tx.set(best, JSON.stringify(storedProgress));
       await tx.expire(best, DAILY_KEY_TTL_SECONDS);
@@ -657,6 +707,9 @@ export async function recordDailyRunInRedis(
       }
       if (nextStreakRecord) {
         await tx.set(streakKey(username), JSON.stringify(nextStreakRecord));
+      }
+      if (pointsDelta > 0) {
+        await tx.set(pointsKey(username), String(nextTotalPoints));
       }
       if (newHeatTile) {
         await tx.hIncrBy(heatKey(dayKey), newHeatTile, 1);
@@ -695,7 +748,10 @@ export async function recordDailyRunInRedis(
             await reddit.setUserFlair({
               subredditName,
               username,
-              text: `Escaped Park #${formatParkNumber(todayLevel.parkNumber)}`,
+              text:
+                todayLevel.specialEvent === 'sunday_safari'
+                  ? `Escaped Sunday Safari #${formatParkNumber(todayLevel.parkNumber)}`
+                  : `Escaped Park #${formatParkNumber(todayLevel.parkNumber)}`,
             });
             flairUpdated = true;
           } catch {

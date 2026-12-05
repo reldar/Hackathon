@@ -89,6 +89,9 @@ export type DinoState = DinoRuntimeState;
 /** Weekday index: `0` = Monday .. `6` = Sunday (matches `weekdayMoods` in `tokens.ts`). */
 export type WeekdayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
+/** Special scheduled park events (e.g. bi-weekly extra-hard Sunday Safari with 2x points). */
+export type SpecialEventKind = 'sunday_safari';
+
 export interface LevelDefinition {
   readonly parkNumber: number;
   readonly weekday: WeekdayIndex;
@@ -99,6 +102,10 @@ export interface LevelDefinition {
   readonly helipad: Coord;
   readonly dinos: readonly DinoDefinition[];
   readonly isPractice?: boolean;
+  /** Present on special event days such as bi-weekly Sunday Safari. */
+  readonly specialEvent?: SpecialEventKind;
+  /** Points multiplier awarded on escape (2 on Sunday Safari, 1 otherwise). */
+  readonly pointsMultiplier?: 1 | 2;
 }
 
 /** Alias matching CHECKLIST H1 terminology. */
@@ -110,6 +117,8 @@ export interface ArchiveParkSummary {
   readonly weekday: WeekdayIndex;
   readonly par: number;
   readonly bestSteps?: number | null;
+  readonly specialEvent?: SpecialEventKind;
+  readonly pointsMultiplier?: 1 | 2;
 }
 
 // ---------------------------------------------------------------------------
@@ -198,6 +207,10 @@ export interface UserDailyProgress {
   readonly attemptHistory: readonly AttemptHistoryEntry[];
   /** Tiles where this player got caught today (drives `pack-500` "You" ring on heatmap). */
   readonly catchTiles: readonly Coord[];
+  /** Points earned on today's park (doubled on Sunday Safari). */
+  readonly pointsEarned?: number;
+  /** Cumulative Ranger Points across all daily parks. */
+  readonly totalPoints?: number;
 }
 
 export interface DailyStateResponse {
@@ -301,6 +314,7 @@ export type LeaderboardRedisKey = `lb:${string}`;
 export type HeatmapRedisKey = `heat:${string}`;
 export type UserBestRedisKey = `best:${string}:${string}`;
 export type UserStreakRedisKey = `streak:${string}`;
+export type UserPointsRedisKey = `pts:${string}`;
 
 export const lbKey = (day: string): LeaderboardRedisKey => `lb:${day}`;
 export const heatKey = (day: string): HeatmapRedisKey => `heat:${day}`;
@@ -308,12 +322,15 @@ export const bestKey = (day: string, user: string): UserBestRedisKey =>
   `best:${day}:${user}`;
 export const streakKey = (user: string): UserStreakRedisKey =>
   `streak:${user}`;
+export const pointsKey = (user: string): UserPointsRedisKey =>
+  `pts:${user}`;
 
 export const redisKeys = {
   lb: lbKey,
   heat: heatKey,
   best: bestKey,
   streak: streakKey,
+  points: pointsKey,
 } as const;
 
 // ---------------------------------------------------------------------------

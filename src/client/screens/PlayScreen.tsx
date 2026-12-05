@@ -41,6 +41,8 @@ export interface PlayScreenProps {
   readonly onBack?: () => void;
   /** True while an app-level modal (How to play / Park guide) is open or lazy-loading. */
   readonly modalOpen?: boolean;
+  /** True when playing one of the 7 local offline tutorial parks (skips `/api/run` network call). */
+  readonly isTutorial?: boolean;
 }
 
 type Phase = 'plan' | 'run' | 'result';
@@ -115,7 +117,7 @@ function isValidHeatmapResponse(data: unknown): data is HeatmapResponse {
 }
 
 /** Plan → preview → run → result → rewind loop (M2 · R10–R12, BG §10.3–10.4, §11.4). */
-export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, onBack, modalOpen = false }: PlayScreenProps) {
+export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, onBack, modalOpen = false, isTutorial = false }: PlayScreenProps) {
   const level = daily.level;
   const isPractice = daily.isPractice;
   const initial = useMemo(() => createInitialState(level), [level]);
@@ -348,17 +350,20 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, onB
     // Animate the shared sim immediately (identical to the server by invariant); the server
     // re-runs the same plan for the record. Its progress feeds the result sheet.
     const local = simulateRun(level, plan);
-    const submitted = fetch('/api/run', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ moves: plan, parkNumber: level.parkNumber, isPractice }),
-    })
-      .then(async (r): Promise<{ ok: true; data: SubmitRunResponse } | { ok: false; message?: string; code?: string }> => {
-        if (r.ok) return { ok: true, data: (await r.json()) as SubmitRunResponse };
-        const err = (await r.json().catch(() => null)) as { message?: string; code?: string } | null;
-        return { ok: false, ...(err?.message ? { message: err.message } : {}), ...(err?.code ? { code: err.code } : {}) };
-      })
-      .catch((): { ok: false; message?: string; code?: string } => ({ ok: false }));
+    const submitted: Promise<{ ok: true; data: SubmitRunResponse } | { ok: false; message?: string; code?: string }> =
+      isTutorial
+        ? Promise.resolve({ ok: false })
+        : fetch('/api/run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ moves: plan, parkNumber: level.parkNumber, isPractice }),
+          })
+            .then(async (r): Promise<{ ok: true; data: SubmitRunResponse } | { ok: false; message?: string; code?: string }> => {
+              if (r.ok) return { ok: true, data: (await r.json()) as SubmitRunResponse };
+              const err = (await r.json().catch(() => null)) as { message?: string; code?: string } | null;
+              return { ok: false, ...(err?.message ? { message: err.message } : {}), ...(err?.code ? { code: err.code } : {}) };
+            })
+            .catch((): { ok: false; message?: string; code?: string } => ({ ok: false }));
 
     // Apply the server's answer as soon as it arrives, not in onDone: rewinding mid-animation stops
     // the controller, so onDone never fires and a recorded run would leave attempts/heatmap/rank stale.
@@ -679,7 +684,13 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, onB
   return (
     <div className="dd-play">
       <style>{PLAY_CSS}</style>
-      {isPractice && <p className="dd-play-line">{MICROCOPY.practiceBanner}</p>}
+      {isTutorial ? (
+        <p className="dd-play-line">{MICROCOPY.tutorialPlayBanner}</p>
+      ) : isPractice ? (
+        <p className="dd-play-line">{MICROCOPY.practiceBanner}</p>
+      ) : level.specialEvent === 'sunday_safari' ? (
+        <p className="dd-play-line">{MICROCOPY.sundaySafariBanner}</p>
+      ) : null}
       <BoardCanvas
         level={level}
         state={frame?.state ?? (phase === 'plan' ? checkpointState : null) ?? initial}

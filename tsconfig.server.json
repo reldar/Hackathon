@@ -8,7 +8,7 @@
     "outDir": "./dist/types/server",
     "tsBuildInfoFile": "./dist/types/server/tsconfig.tsbuildinfo"
   },
-  "include": ["src/server/**/*", "scripts/**/*"],
+  "include": ["src/server/**/*", "src/server/**/*.json", "scripts/**/*"],
   "exclude": [],
   "references": [
     {

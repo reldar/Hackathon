@@ -16,6 +16,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "validate-levels": "tsx scripts/validate-levels.ts",
+    "generate-parks": "tsx scripts/generate-parks.ts",
+    "preview-parks": "tsx scripts/preview-parks.ts",
     "upload:private": "npm run typecheck && npm run build && devvit upload"
   },
   "dependencies": {

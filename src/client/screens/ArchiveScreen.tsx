@@ -1,12 +1,17 @@
-import { formatParLabel, formatPracticeParkLabel, MICROCOPY } from '../../brand/copy';
-import { LEVELS } from '../../shared/levels';
+import {
+  formatParLabel,
+  formatTutorialParkLabel,
+  MICROCOPY,
+} from '../../brand/copy';
+import { LEVELS as TUTORIAL_PARKS } from '../../shared/levels';
 import type { ArchiveParkSummary, LevelDefinition } from '../../shared/types';
 import { ArrowRight } from '../components/Icons';
 
 export interface ArchiveScreenProps {
-  /** From `/api/daily`; when missing (offline) we list every shipped park except today's. */
+  /** Retained for backwards compatibility; daily-bank mode shows only the 7 tutorial parks. */
   readonly archiveParks?: readonly ArchiveParkSummary[];
   readonly todayParkNumber: number;
+  /** Opens a local offline tutorial park (the 7 hand-made progressive parks). */
   readonly onPick: (level: LevelDefinition) => void;
 }
 
@@ -48,50 +53,43 @@ const ARCHIVE_CSS = `
   }
 `;
 
-const DAY_LABEL = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 const DAY_KEY = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+const TUTORIAL_TIER = ['Easy', 'Easy', 'Medium', 'Medium', 'Medium', 'Hard', 'Hard'] as const;
 
 /**
- * Practice archive (M5 · R24): earlier parks, clearly not counting for today's leaderboard.
- * Parks come from the shared `LEVELS`, so picking one never needs the network.
+ * Tutorial & offline practice hub:
+ * Lists ONLY the 7 hand-made progressive tutorial parks (never previous daily parks).
  */
-export function ArchiveScreen({ archiveParks, todayParkNumber, onPick }: ArchiveScreenProps) {
-  const rows =
-    archiveParks && archiveParks.length > 0
-      ? archiveParks
-      : LEVELS.filter((l) => l.parkNumber !== todayParkNumber).map((l) => ({
-          parkNumber: l.parkNumber,
-          dayKey: '',
-          weekday: l.weekday,
-          par: l.par,
-        }));
-
+export function ArchiveScreen({ onPick }: ArchiveScreenProps) {
   return (
     <section className="dd-archive" aria-labelledby="dd-archive-title">
       <style>{ARCHIVE_CSS}</style>
       <div className="dd-archive-head">
-        <h1 id="dd-archive-title" className="dd-archive-title">{MICROCOPY.practiceOlderParks}</h1>
-        <p className="dd-archive-banner">{MICROCOPY.practiceBanner}</p>
+        <h1 id="dd-archive-title" className="dd-archive-title">{MICROCOPY.tutorialSectionTitle}</h1>
+        <p className="dd-archive-banner">{MICROCOPY.tutorialSectionHint}</p>
       </div>
       <ol className="dd-archive-list">
-        {rows.map((park) => {
-          const level = LEVELS.find((l) => l.parkNumber === park.parkNumber);
-          if (!level) return null;
-          const moodKey = DAY_KEY[park.weekday] ?? 'tue';
+        {TUTORIAL_PARKS.map((level, idx) => {
+          const moodKey = DAY_KEY[level.weekday] ?? 'tue';
+          const tierLabel = TUTORIAL_TIER[idx] ?? 'Medium';
           return (
-            <li key={park.parkNumber}>
-              <button type="button" className="dd-archive-row" onClick={() => onPick(level)}>
+            <li key={`tutorial-${level.parkNumber}`}>
+              <button
+                type="button"
+                className="dd-archive-row"
+                onClick={() => onPick(level)}
+              >
                 <span className="dd-archive-left">
                   <span
                     className="dd-archive-swatch"
                     style={{ backgroundColor: `var(--dd-mood-${moodKey})` }}
                     aria-hidden="true"
                   />
-                  <span>{formatPracticeParkLabel(park.parkNumber)}</span>
+                  <span>{formatTutorialParkLabel(idx + 1)}</span>
                 </span>
                 <span className="dd-archive-right">
                   <span className="dd-archive-meta">
-                    {DAY_LABEL[park.weekday]} · {formatParLabel(park.par)}
+                    {tierLabel} · {formatParLabel(level.par)}
                   </span>
                   <ArrowRight size={18} className="dd-archive-arrow" aria-hidden="true" />
                 </span>

@@ -37,6 +37,7 @@ import {
   getArchiveParks,
   selectDailyLevel,
 } from './levels';
+import type { DailyParkBank } from './bank';
 import {
   DAILY_KEY_TTL_SECONDS,
   MAX_ATTEMPT_HISTORY,
@@ -68,6 +69,8 @@ export interface AppDependencies {
   readonly context: ServerContextLike;
   readonly now?: () => Date;
   readonly levels?: readonly LevelDefinition[];
+  /** Server-only validated daily park bank (`src/server/bank`). When set, serves unique daily parks per UTC day. */
+  readonly dailyBank?: DailyParkBank;
 }
 
 /**
@@ -94,6 +97,11 @@ export const FORBIDDEN_RUN_KEYS: ReadonlySet<string> = new Set([
   'attemptsCount',
   'userProgress',
   'completedAtMs',
+  'points',
+  'pointsEarned',
+  'totalPoints',
+  'pointsMultiplier',
+  'specialEvent',
 ]);
 
 const ALLOWED_RUN_KEYS: ReadonlySet<string> = new Set([
@@ -128,6 +136,7 @@ export function createApp(deps: AppDependencies): Hono {
   const getNow = deps.now ?? (() => new Date());
   const getLevels = (): readonly LevelDefinition[] =>
     deps.levels && deps.levels.length > 0 ? deps.levels : LEVELS;
+  const dailyBank = deps.dailyBank;
 
   async function createDailyInteractivePost(): Promise<{ readonly id: string }> {
     // Every post always serves *today's* park (one shared daily for everyone, PRD R17), so the title
@@ -164,7 +173,7 @@ export function createApp(deps: AppDependencies): Hono {
     const dayKey = formatUtcDayKey(currentDate);
     const yesterdayKey = formatYesterdayUtcDayKey(currentDate);
     const levels = getLevels();
-    const todayLevel = selectDailyLevel(levels, currentDate);
+    const todayLevel = selectDailyLevel(levels, currentDate, dailyBank);
 
     const parkParam = c.req.query('park');
     const practiceParam = c.req.query('practice');
@@ -190,7 +199,12 @@ export function createApp(deps: AppDependencies): Hono {
         );
       }
 
-      const found = findLevelByParkNumber(levels, requestedParkNumber);
+      const found = findLevelByParkNumber(
+        levels,
+        requestedParkNumber,
+        dailyBank,
+        dailyBank ? todayLevel.parkNumber : undefined,
+      );
       if (!found) {
         return c.json<ApiErrorResponse>(
           {
@@ -237,6 +251,7 @@ export function createApp(deps: AppDependencies): Hono {
       levels,
       todayLevel.parkNumber,
       currentDate,
+      dailyBank,
     );
 
     const payload: DailyStateResponse = {
@@ -252,6 +267,29 @@ export function createApp(deps: AppDependencies): Hono {
     };
 
     return c.json<DailyStateResponse>(payload, 200);
+  });
+
+  // -------------------------------------------------------------------------
+  // GET /api/archive — Returns empty in daily-bank mode (only today's daily park is open)
+  // -------------------------------------------------------------------------
+  api.get('/archive', (c) => {
+    const currentDate = getNow();
+    const levels = getLevels();
+    const todayLevel = selectDailyLevel(levels, currentDate, dailyBank);
+    const parks = getArchiveParks(
+      levels,
+      todayLevel.parkNumber,
+      currentDate,
+      dailyBank,
+    );
+
+    return c.json(
+      {
+        todayParkNumber: todayLevel.parkNumber,
+        parks,
+      },
+      200,
+    );
   });
 
   // -------------------------------------------------------------------------
@@ -323,7 +361,7 @@ export function createApp(deps: AppDependencies): Hono {
     const dayKey = formatUtcDayKey(currentDate);
     const yesterdayKey = formatYesterdayUtcDayKey(currentDate);
     const levels = getLevels();
-    const todayLevel = selectDailyLevel(levels, currentDate);
+    const todayLevel = selectDailyLevel(levels, currentDate, dailyBank);
 
     let targetLevel: LevelDefinition = todayLevel;
     if (rawBody.parkNumber !== undefined) {
@@ -359,7 +397,12 @@ export function createApp(deps: AppDependencies): Hono {
         );
       }
 
-      const found = findLevelByParkNumber(levels, rawBody.parkNumber);
+      const found = findLevelByParkNumber(
+        levels,
+        rawBody.parkNumber,
+        dailyBank,
+        dailyBank ? todayLevel.parkNumber : undefined,
+      );
       if (!found) {
         return c.json<ApiErrorResponse>(
           {
@@ -457,7 +500,7 @@ export function createApp(deps: AppDependencies): Hono {
   api.get('/leaderboard', async (c) => {
     const currentDate = getNow();
     const dayKey = formatUtcDayKey(currentDate);
-    const todayLevel = selectDailyLevel(getLevels(), currentDate);
+    const todayLevel = selectDailyLevel(getLevels(), currentDate, dailyBank);
     const currentUsername = await safeGetUsername(deps.reddit);
 
     try {
@@ -558,7 +601,7 @@ export function createApp(deps: AppDependencies): Hono {
     const currentDate = getNow();
     const dayKey = formatUtcDayKey(currentDate);
     const yesterdayKey = formatYesterdayUtcDayKey(currentDate);
-    const todayLevel = selectDailyLevel(getLevels(), currentDate);
+    const todayLevel = selectDailyLevel(getLevels(), currentDate, dailyBank);
     const username = await safeGetUsername(deps.reddit);
 
     try {
@@ -675,7 +718,7 @@ export function createApp(deps: AppDependencies): Hono {
     const currentDate = getNow();
     const dayKey = formatUtcDayKey(currentDate);
     const yesterdayKey = formatYesterdayUtcDayKey(currentDate);
-    const todayLevel = selectDailyLevel(getLevels(), currentDate);
+    const todayLevel = selectDailyLevel(getLevels(), currentDate, dailyBank);
 
     if (
       req.parkNumber !== undefined &&

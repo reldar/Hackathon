@@ -16,6 +16,7 @@ import {
 } from '@devvit/web/server';
 import { LEVELS } from '../shared/levels';
 import { createApp } from './app';
+import { DAILY_BANK } from './bank';
 
 export { createApp } from './app';
 export {
@@ -29,6 +30,7 @@ const app = createApp({
   reddit,
   context,
   levels: LEVELS,
+  dailyBank: DAILY_BANK,
 });
 
 serve({

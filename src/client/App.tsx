@@ -1,5 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { formatParkParHeader, formatStreakLabel, MICROCOPY, WORDMARK } from '../brand/copy';
+import {
+  formatParkParHeader,
+  formatStreakLabel,
+  formatTotalPointsLabel,
+  formatTutorialParkLabel,
+  MICROCOPY,
+  WORDMARK,
+} from '../brand/copy';
 import { LEVELS } from '../shared/levels';
 import {
   formatParkNumber,
@@ -426,7 +433,7 @@ export function App() {
   const [dailyState, setDailyState] = useState<DailyStateResponse | null>(null);
   const [dailyReady, setDailyReady] = useState(false);
   const [screen, setScreen] = useState<Screen>('start');
-  const [practice, setPractice] = useState<DailyStateResponse | null>(null);
+  const [practice, setPractice] = useState<{ readonly daily: DailyStateResponse; readonly isTutorial: boolean } | null>(null);
   const [muted, setMuted] = useState<boolean>(() => soundEngine.isMuted());
   const [infoOpen, setInfoOpen] = useState(false);
   const [parkGuideOpen, setParkGuideOpen] = useState(false);
@@ -476,17 +483,23 @@ export function App() {
   }, [loadDaily]);
 
   const daily = dailyState ?? OFFLINE_DAILY;
-  const playing = practice ?? daily;
+  const playing = practice?.daily ?? daily;
+  const playingIsTutorial = practice?.isTutorial ?? (dailyState === null && !practice);
   const activeWeekday = screen === 'play' ? playing.level.weekday : daily.level.weekday;
   const frameTheme = useFrameTheme(activeWeekday);
   const streak = dailyState?.userProgress.streak ?? 0;
+  const totalPoints = dailyState?.userProgress.totalPoints ?? 0;
   const waitingForDaily = screen === 'play' && !practice && !dailyReady;
   // Practice is announced by the banner under the header, keeping this to one line at 375 px.
   const headerLabel = waitingForDaily
     ? WORDMARK
     : screen === 'play'
-      ? formatParkParHeader(playing.level.parkNumber, playing.level.par)
-      : `Park #${formatParkNumber(daily.level.parkNumber)}`;
+      ? playingIsTutorial
+        ? `${formatTutorialParkLabel(playing.level.parkNumber)} · Par ${playing.level.par}`
+        : formatParkParHeader(playing.level.parkNumber, playing.level.par)
+      : dailyState
+        ? `Park #${formatParkNumber(dailyState.level.parkNumber)}`
+        : WORDMARK;
 
   const toggleSound = () => {
     const nextMuted = soundEngine.toggleMute();
@@ -558,6 +571,9 @@ export function App() {
                 {formatStreakLabel(streak)}
               </span>
             )}
+            {screen === 'start' && totalPoints > 0 && (
+              <span className="dd-streak">{formatTotalPointsLabel(totalPoints)}</span>
+            )}
           </div>
           <div className="dd-header-tools">
             <button
@@ -599,9 +615,15 @@ export function App() {
             {...(dailyState?.dailyPlayerCount !== undefined ? { playerCount: dailyState.dailyPlayerCount } : {})}
             darkFrame={frameTheme.isDarkFrame}
             moodLabel={frameTheme.moodLabel}
+            {...(daily.level.specialEvent ? { specialEvent: daily.level.specialEvent } : {})}
             modalOpen={infoOpen || parkGuideOpen}
             onStart={() => {
               soundEngine.unlock();
+              if (!dailyState && dailyReady) {
+                // Retry once if the initial /api/daily fetch missed a serverless cold start.
+                setDailyReady(false);
+                void loadDaily();
+              }
               setScreen('play');
             }}
             onPractice={() => {
@@ -613,11 +635,10 @@ export function App() {
         <Suspense fallback={null}>
           {screen === 'archive' && (
             <ArchiveScreen
-              {...(dailyState?.archiveParks ? { archiveParks: dailyState.archiveParks } : {})}
               todayParkNumber={daily.level.parkNumber}
               onPick={(level) => {
                 soundEngine.unlock();
-                setPractice(practiceDaily(daily, level));
+                setPractice({ daily: practiceDaily(daily, level), isTutorial: true });
                 setScreen('play');
               }}
             />
@@ -629,8 +650,9 @@ export function App() {
               </p>
             ) : (
               <PlayScreen
-                key={`${playing.level.parkNumber}-${playing.isPractice}`}
+                key={`${playing.level.parkNumber}-${playing.isPractice}-${playingIsTutorial}`}
                 daily={playing}
+                isTutorial={playingIsTutorial}
                 onToast={setToast}
                 onDayChanged={reloadAfterDayChange}
                 onBack={goBack}

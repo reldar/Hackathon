@@ -1,5 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { formatSafeSoFarHeadline, MICROCOPY, pickCaughtMessage, pickEscapedMessage, RESULT_BANNERS } from '../../brand/copy';
+import {
+  formatPointsEarned,
+  formatSafeSoFarHeadline,
+  MICROCOPY,
+  pickCaughtMessage,
+  pickEscapedMessage,
+  RESULT_BANNERS,
+} from '../../brand/copy';
 import { isSafePartialRun } from '../../shared/sim';
 import type { LevelDefinition, SimulationResult, UserDailyProgress } from '../../shared/types';
 import { RotateCcw } from './Icons';
@@ -42,10 +49,15 @@ const SHEET_CSS = `
     line-height: var(--dd-lh-display-l); font-variant-numeric: tabular-nums; }
   .dd-stat dt { order: 2; font-size: var(--dd-text-caption); line-height: var(--dd-lh-caption); font-weight: 800;
     color: var(--dd-text-muted); letter-spacing: 0.06em; }
+  .dd-chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .dd-par-chip { align-self: flex-start; min-height: 28px; padding: 0 var(--dd-space-3);
     border-radius: var(--dd-radius-pill); background-color: var(--dd-amber-400); color: var(--dd-canopy-900);
     border: var(--dd-stroke) solid var(--dd-outline); box-shadow: 0 2px 0 var(--dd-outline);
     font-weight: 800; font-size: var(--dd-text-label); line-height: 24px; }
+  .dd-points-chip { align-self: flex-start; min-height: 28px; padding: 0 var(--dd-space-3);
+    border-radius: var(--dd-radius-pill); background-color: var(--dd-fern-200); color: var(--dd-canopy-900);
+    border: var(--dd-stroke) solid var(--dd-outline); box-shadow: 0 2px 0 var(--dd-outline);
+    font-weight: 800; font-size: var(--dd-text-label); line-height: 24px; font-variant-numeric: tabular-nums; }
 `;
 
 /** Caught / Escaped slide-up result sheet (R13, R14, BG §11.5). The board stays visible above. */
@@ -116,7 +128,19 @@ export function ResultSheet({
         ) : escaped ? (
           <>
             <h2 id="dd-result-banner" className="dd-banner dd-banner-escaped">{RESULT_BANNERS.escaped}</h2>
-            {result.stepsUsed === level.par && <span className="dd-par-chip">{MICROCOPY.parBadge}</span>}
+            {(result.stepsUsed === level.par ||
+              (!isPractice && level.specialEvent === 'sunday_safari') ||
+              (!isPractice && progress?.pointsEarned && progress.pointsEarned > 0)) && (
+              <div className="dd-chip-row">
+                {result.stepsUsed === level.par && <span className="dd-par-chip">{MICROCOPY.parBadge}</span>}
+                {!isPractice && level.specialEvent === 'sunday_safari' && (
+                  <span className="dd-par-chip">{MICROCOPY.sundaySafariBadge}</span>
+                )}
+                {!isPractice && progress?.pointsEarned !== undefined && progress.pointsEarned > 0 && (
+                  <span className="dd-points-chip">{formatPointsEarned(progress.pointsEarned)}</span>
+                )}
+              </div>
+            )}
             <dl className="dd-stats">
               <div className="dd-stat"><dt>{MICROCOPY.statStepsLabel}</dt><dd>{result.stepsUsed}</dd></div>
               <div className="dd-stat"><dt>{MICROCOPY.statParLabel}</dt><dd>{level.par}</dd></div>
