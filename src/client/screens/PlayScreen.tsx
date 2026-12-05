@@ -233,7 +233,12 @@ export function PlayScreen({ daily, onToast, onDayChanged, onProgressChange, onB
     const id = window.requestAnimationFrame(() => {
       document.querySelector<HTMLButtonElement>('[data-slot-index="0"]')?.focus();
     });
-    return () => window.cancelAnimationFrame(id);
+    return () => {
+      window.cancelAnimationFrame(id);
+      // Leaving select mode: drop the slot focus set above, or Enter clicks that slot instead of Run.
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active.dataset.slotIndex !== undefined) active.blur();
+    };
   }, [isSelecting]);
 
   const cancelSelecting = useCallback(() => setPicked(null), []);

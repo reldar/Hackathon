@@ -161,6 +161,14 @@ describe('PlayScreen: Clear all and select mode', () => {
     expect(planned()).toBe('4 of 14 steps planned');
     expect(button('Step 1: down').getAttribute('aria-pressed')).toBe('false');
   });
+
+  it('Cancel drops the step focus Select mode set, so Enter runs instead of clicking a step', () => {
+    planFour();
+    click('Select');
+    button('Step 1: down').focus(); // what Select mode does on the next frame
+    click('Cancel');
+    expect(document.activeElement?.hasAttribute('data-slot-index')).toBe(false);
+  });
 });
 
 describe('PlayScreen: checkpoint after a "safe so far" run', () => {

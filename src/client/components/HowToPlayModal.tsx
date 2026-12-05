@@ -63,7 +63,58 @@ const CORE_RULES: readonly RuleItem[] = [
   },
 ] as const;
 
+// Mirrors the keydown handler in screens/PlayScreen.tsx; update both together.
+const SHORTCUTS: readonly (readonly [keys: readonly string[], action: string])[] = [
+  [['←', '↑', '→', '↓'], 'Move (or W A S D)'],
+  [['H'], 'Hide/Wait (or Space)'],
+  [['Enter'], 'Run'],
+  [['Backspace'], 'Undo last step'],
+  [['Shift', 'Backspace'], 'Clear plan'],
+  [['?'], 'Select steps'],
+  [['R'], 'Rewind'],
+  [['Esc'], 'Cancel / back'],
+];
+
 const MODAL_CSS = `
+  .dd-htp-keys-title {
+    margin: 0;
+    font-size: var(--dd-text-label);
+    font-weight: 800;
+    color: var(--dd-text);
+  }
+
+  .dd-htp-keys {
+    margin: 0;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px var(--dd-space-3);
+    align-items: center;
+    font-size: var(--dd-text-label);
+    font-weight: 600;
+    color: var(--dd-text-muted);
+  }
+
+  .dd-htp-keys dt {
+    display: flex;
+    gap: 4px;
+  }
+
+  .dd-htp-keys dd {
+    margin: 0;
+  }
+
+  .dd-htp-keys kbd {
+    min-width: 24px;
+    padding: 1px 6px;
+    font-family: var(--dd-font-ui);
+    font-weight: 800;
+    text-align: center;
+    color: var(--dd-text);
+    background-color: color-mix(in srgb, var(--dd-text) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--dd-text) 20%, transparent);
+    border-radius: var(--dd-radius-slot);
+  }
+
   @keyframes dd-htp-fade-in {
     from {
       opacity: 0;
@@ -387,6 +438,16 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
               );
             })}
           </ul>
+
+          <h3 className="dd-htp-keys-title">Keyboard shortcuts</h3>
+          <dl className="dd-htp-keys">
+            {SHORTCUTS.map(([keys, action]) => (
+              <div key={action} style={{ display: 'contents' }}>
+                <dt>{keys.map((k) => <kbd key={k}>{k}</kbd>)}</dt>
+                <dd>{action}</dd>
+              </div>
+            ))}
+          </dl>
 
           <button
             ref={doneButtonRef}

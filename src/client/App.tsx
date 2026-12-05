@@ -522,6 +522,17 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [screen, infoOpen, parkGuideOpen, goBack]);
 
+  // Mouse clicks must not leave focus on a button, or Enter re-clicks it instead of Run/Start.
+  // Tab-focused buttons still take Enter, so keyboard-only players keep working.
+  // shortcut: Firefox skips :active styling on mouse-pressed buttons; switch to a blur-on-click approach if that matters.
+  useEffect(() => {
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest('button')) e.preventDefault();
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    return () => document.removeEventListener('mousedown', onMouseDown);
+  }, []);
+
   return (
     <>
       <style>{SHELL_CSS}</style>
