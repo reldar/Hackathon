@@ -51,7 +51,7 @@ Client and server execute the exact same pure simulation module (`src/shared/sim
 ```
 
 - **Daily streaks:** Tracks consecutive UTC days with a completed daily run.
-- **Practice / Archive mode:** All 7 hand-made parks (`Park #001` through `Park #007`) are playable anytime, including offline, without writing to today's leaderboard or heatmap.
+- **Tutorial & practice mode:** Daily mode shows today's single shared park only (past and future daily parks are locked server-side). All 7 hand-made tutorial parks (`Tutorial #001` through `Tutorial #007`, Easy to Hard) are playable anytime offline without writing to today's leaderboard or heatmap.
 
 ## Controls
 
@@ -86,7 +86,7 @@ Twig & Fang runs on **Devvit Web 0.15.6** as a tall Interactive Post (`devvit.js
   - **Self-hosted typography (`public/fonts/`):** Latin-subset WOFF2 files for Lilita One (400) and Nunito (600, 800) totaling 42.7 KB combined.
 - **Shared (`src/shared/`):** Zero-DOM TypeScript shared by client and server (`sim.ts`, `solver.ts`, `daily.ts`, `scoring.ts`, `types.ts`, `shareFormat.ts`, `generator/`, and `levels/park-001.json` through `park-007.json`).
 - **Server (`src/server/`):** Hono HTTP app (`app.ts`, `storage.ts`, `levels.ts`, `bank/`) handling:
-  - `GET /api/daily` (today's UTC park from the daily bank, player progress, daily player count, and archive list)
+  - `GET /api/daily` (today's UTC park from the daily bank, player progress, and daily player count; past and future daily `?park=` queries return `404` in daily-bank mode)
   - `POST /api/run` (anti-tamper verification: accepts only `moves`, `parkNumber`, and `isPractice`; rejects any client-claimed `score`, `steps`, `escaped`, `rank`, or unknown fields with `TAMPERED_PAYLOAD`, then re-runs `sim.ts` on the server; returns `409 DAY_CHANGED` if a daily run crosses UTC midnight)
   - `GET /api/leaderboard` (top 10 + pinned current ranger + cached Snoovatars)
   - `GET /api/heatmap` (community catch counts per tile)
@@ -100,6 +100,7 @@ Twig & Fang runs on **Devvit Web 0.15.6** as a tall Interactive Post (`devvit.js
   - `avatars:{day}`: Hash caching Snoovatar URLs on escape.
   - `shared:{day}:{user}` / `flair:{day}:{user}`: Daily idempotency markers for share comments and escape flair.
   - `streak:{user}`: JSON record of consecutive UTC days played and last completed day key.
+  - `pts:{user}`: Cumulative Ranger Points awarded on verified daily escapes (`2x` on bi-weekly **Sunday Safari** events).
 - **BFS Level Solver & Park Generator (`src/shared/solver.ts`, `src/shared/generator/`, `scripts/`):** Twig-aware breadth-first search over `(playerPos, hasBackpack, stepIndex)` calling `sim.ts` directly to verify solvability within 14 steps and exact `par`, plus a deterministic procedural generator (`npm run generate-parks`, `npm run preview-parks`, `npm run validate-levels`).
 
 ### Project Structure
@@ -109,7 +110,7 @@ assets/
   brand/          Dash Print mark and horizontal logo lockup SVGs
   icons/          Custom 24x24 game icons (hide, bite mark, footprint trail)
   social/         Devpost thumbnail, social card, and video title/end cards (SVG + PNG)
-  splash/         Reusable transparent-sky Sticker Park splash scene SVG
+  splash/         Framed Morning Mist Sticker Park splash scene SVG
 public/
   fonts/          Self-hosted subsetted WOFF2 fonts (Lilita One 400, Nunito 600 & 800)
 scripts/
@@ -158,5 +159,5 @@ npm run upload:private
 
 ## Credits and Licensing
 
-- **Project license:** BSD-3-Clause (see `package.json`).
+- **Project license:** BSD-3-Clause (see [LICENSE](LICENSE) and `package.json`).
 - **Third-party assets and original art log:** See [CREDITS.md](CREDITS.md) for full attribution of Lilita One (SIL OFL 1.1), Nunito (SIL OFL 1.1), Lucide Icons (ISC), and all project-authored and AI-assisted assets.
